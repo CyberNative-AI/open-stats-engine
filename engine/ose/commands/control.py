@@ -58,6 +58,8 @@ def run_block(it, block):
         try:
             _run_body(it, block)
             it.rc = 0
+        except Unsupported:
+            raise  # as the one-line prefix: the authors' run executed it, so never continue
         except StataError as e:
             it.rc = e.rc
         finally:

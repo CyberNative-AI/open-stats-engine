@@ -3,6 +3,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 ENGINE = os.path.join(os.path.dirname(__file__), "..", "..", "engine")
 
 
@@ -48,3 +50,34 @@ def test_unbuilt_estimator_option_is_unsupported(tmp_path):
     assert _run(tmp_path, model + "\n")[0] == 0
     code, last = _run(tmp_path, model + " noconstant\n")
     assert code == 2 and last.startswith("** ose: unsupported:")
+
+
+@pytest.mark.parametrize("capture", [
+    "capture {\n    frobnicate x\n}",
+    "capture {\n    capture {\n        frobnicate x\n    }\n}",
+    "capture do inner.do",
+    "capture {\n    do inner.do\n}",
+], ids=["block", "nested-block", "line-do", "block-do"])
+def test_capture_propagates_unsupported_stop(tmp_path, capture):
+    (tmp_path / "inner.do").write_text("frobnicate x\n")
+    source = f'{capture}\ndisplay "after capture"\n'
+    assert _run(tmp_path, source) == (2, "** ose: unsupported: frobnicate")
+    assert 'display "after capture"' not in (tmp_path / "t.log").read_text()
+
+
+@pytest.mark.parametrize("command", ["display missing_score", "do inner.do"])
+def test_capture_block_keeps_runtime_return_code(tmp_path, command):
+    (tmp_path / "inner.do").write_text("display missing_score\n")
+    source = (
+        f'capture {{\n    {command}\n    display "after error"\n}}\n'
+        'display "caught=" _rc\n'
+        'capture {\n    display "quiet success"\n}\n'
+        'display "reset=" _rc\n'
+    )
+    assert _run(tmp_path, source)[0] == 0
+    lines = (tmp_path / "t.log").read_text().splitlines()
+    assert "caught=111" in lines
+    assert "reset=0" in lines
+    assert "r(111);" not in lines
+    assert "after error" not in lines
+    assert "quiet success" not in lines
