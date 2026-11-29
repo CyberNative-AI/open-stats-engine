@@ -8,18 +8,104 @@ import pytest
 ENGINE = os.path.join(os.path.dirname(__file__), "..", "..", "engine")
 
 
+def _invoke(tmp_path, do, transcript, *options):
+    args = [sys.executable, "-s", "-m", "ose", "run", str(do), "--cwd", str(tmp_path),
+            "--transcript", str(transcript), *options]
+    return subprocess.run(args, cwd=tmp_path, env=dict(os.environ, PYTHONPATH=os.path.abspath(ENGINE)),
+                          capture_output=True, text=True)
+
+
 def _run(tmp_path, src):
     do = tmp_path / "t.do"
     do.write_text(src)
     tr = tmp_path / "t.log"
-    p = subprocess.run([sys.executable, "-s", "-m", "ose", "run", str(do), "--cwd", str(tmp_path),
-                        "--transcript", str(tr)], env=dict(os.environ, PYTHONPATH=os.path.abspath(ENGINE)),
-                       capture_output=True, text=True)
+    p = _invoke(tmp_path, do, tr)
     return p.returncode, tr.read_text().rstrip("\n").split("\n")[-1]
 
 
 def test_clean_run(tmp_path):
     assert _run(tmp_path, "display 1\n")[0] == 0
+
+
+@pytest.mark.parametrize("alias", ["relative", "symlink", "hardlink"])
+def test_transcript_cannot_replace_input(tmp_path, alias):
+    do = tmp_path / "source.do"
+    source = b"display 73\n"
+    do.write_bytes(source)
+    destination = tmp_path / "alias.log"
+    if alias == "relative":
+        destination = do.name
+    elif alias == "symlink":
+        destination.symlink_to(do.name)
+    else:
+        os.link(do, destination)
+
+    result = _invoke(tmp_path, do, destination)
+
+    assert result.returncode == 2
+    assert "--transcript must name a different file" in result.stderr
+    assert do.read_bytes() == source
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires POSIX directory search permissions")
+def test_transcript_preserves_input_when_identity_lookup_is_denied(tmp_path):
+    restricted = tmp_path / "restricted"
+    restricted.mkdir()
+    do = restricted / "source.do"
+    source = b"display 73\n"
+    do.write_bytes(source)
+    transcript = tmp_path / "alias.log"
+    os.link(do, transcript)
+
+    restricted.chmod(0o600)
+    try:
+        try:
+            do.stat()
+        except PermissionError:
+            result = _invoke(tmp_path, do, transcript)
+        else:
+            pytest.skip("directory search permission does not restrict this test process")
+    finally:
+        restricted.chmod(0o700)
+
+    assert do.read_bytes() == source
+    assert result.returncode == 2
+    assert "cannot verify the input do-file for --transcript" in result.stderr
+
+
+def test_missing_input_writes_crash_to_separate_transcript(tmp_path):
+    transcript = tmp_path / "out.log"
+    transcript.write_bytes(b"previous output\n")
+
+    result = _invoke(tmp_path, tmp_path / "missing.do", transcript)
+
+    assert result.returncode == 3
+    assert transcript.read_bytes().startswith(b"** ose: crash: FileNotFoundError:")
+
+
+def test_transcript_replaces_existing_separate_file(tmp_path):
+    do = tmp_path / "source.do"
+    do.write_text("display 73\n")
+    transcript = tmp_path / "out.log"
+    transcript.write_text("previous output\n" * 30)
+
+    result = _invoke(tmp_path, do, transcript)
+    assert result.returncode == 0
+    assert transcript.read_text() == ". display 73\n73\n\n. \n"
+    assert do.read_text() == "display 73\n"
+
+
+def test_invalid_linesize_preserves_previous_transcript(tmp_path):
+    do = tmp_path / "source.do"
+    do.write_text("display 73\n")
+    transcript = tmp_path / "out.log"
+    transcript.write_text("previous output\n")
+
+    result = _invoke(tmp_path, do, transcript, "--linesize", "39")
+
+    assert result.returncode == 2
+    assert "--linesize must be between 40 and 255" in result.stderr
+    assert transcript.read_text() == "previous output\n"
 
 
 def test_unsupported_not_swallowed_by_capture(tmp_path):

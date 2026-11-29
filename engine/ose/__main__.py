@@ -1,6 +1,7 @@
 """Command line: python -m ose run FILE.do [--cwd DIR] [--transcript PATH] [--linesize N]"""
 import argparse
 import os
+import stat
 import sys
 
 from . import commands  # noqa: F401
@@ -19,17 +20,18 @@ def main(argv=None):
                    help="session line width, as the author's window had it (default 80; `set linesize` overrides)")
     a = ap.parse_args(argv)
     cwd = os.path.abspath(a.cwd or os.getcwd())
-    out = open(a.transcript, "w", encoding="utf-8") if a.transcript else sys.stdout
+    if a.linesize is not None and not 40 <= a.linesize <= 255:
+        ap.error("--linesize must be between 40 and 255")
+    dofile = os.path.abspath(a.dofile)
+    out = _open_transcript(a.transcript, dofile, ap) if a.transcript else sys.stdout
     it = Interp(cwd=cwd, out=out)
     if a.linesize is not None:
-        if not 40 <= a.linesize <= 255:
-            ap.error("--linesize must be between 40 and 255")
         it.settings["linesize"] = str(a.linesize)
     # Exit codes (io-contract with the held-out scorer): 0 ran to the end, 1 stopped on a
     # runtime error, 2 stopped on an unsupported command or option, 3 internal crash.
     code, last = 0, None
     try:
-        it.run_file(os.path.abspath(a.dofile))
+        it.run_file(dofile)
     except Unsupported as e:
         code, last = 2, "** ose: unsupported: " + (e.cmd or e.what.split()[0])
     except StataError as e:
@@ -49,6 +51,34 @@ def main(argv=None):
     if it.unsupported:
         sys.stderr.write("unsupported: " + "; ".join(it.unsupported) + "\n")
     return code
+
+
+def _open_transcript(path, dofile, parser):
+    error = "--transcript must name a different file from the input do-file"
+    if os.path.realpath(path) == os.path.realpath(dofile):
+        parser.error(error)
+
+    def open_checked(destination, flags):
+        # Compare the opened destination before truncating, including hard links.
+        fd = os.open(destination, flags & ~os.O_TRUNC)
+        try:
+            target = os.fstat(fd)
+            try:
+                source = os.stat(dofile)
+            except FileNotFoundError:
+                source = None  # The runner reports a missing input in the transcript.
+            except OSError as exc:
+                parser.error(f"cannot verify the input do-file for --transcript: {exc}")
+            if source is not None and os.path.samestat(target, source):
+                parser.error(error)
+            if stat.S_ISREG(target.st_mode):
+                os.ftruncate(fd, 0)
+        except BaseException:
+            os.close(fd)
+            raise
+        return fd
+
+    return open(path, "w", encoding="utf-8", opener=open_checked)
 
 
 def _one_line(s):
