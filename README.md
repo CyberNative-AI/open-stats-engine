@@ -68,15 +68,31 @@ prints a guessed number.
 
 ## Run tests and scores
 
-To run the unit tests or score the open cases, stay at the repository root.
+From the repository root, run the unit tests.
 
-    .venv/bin/python -m pytest -q tests/unit -p no:cacheprovider
-    .venv/bin/python harness/run.py --set open
+```sh
+.venv/bin/python \
+  -m pytest -q tests/unit \
+  -p no:cacheprovider
+```
 
-To score one case, which needs only that case's package, add its ID (the
-file name under `tests/cases/open/` without `.json`):
+To score one case, use its ID (the file name under `tests/cases/open/`
+without `.json`). This downloads only that case's package.
 
-    .venv/bin/python harness/run.py --set open --case dv-HNPXO1-15_figure_a1
+```sh
+.venv/bin/python \
+  harness/run.py --set open \
+  --case \
+  dv-HNPXO1-15_figure_a1
+```
+
+To score the full open set, use the command below. The first run downloads
+every package in the set, so it needs network access and disk space.
+
+```sh
+.venv/bin/python \
+  harness/run.py --set open
+```
 
 The harness prints the aggregate score and writes it to `out/score.json`.
 Open `out/results.json` for per-command results. Exit code `0` means the
@@ -89,9 +105,8 @@ produced that output; the command earns no credit. See the
 
 Test cases are pointers, not files. The harness downloads each author's
 package from its archive at test time, checks its SHA-256 and keeps it in
-`$OSE_CACHE` (default `~/.cache/open-stats-engine`). The full open set
-fetches every package on a first run, so it needs network and disk space.
-Log matching uses the wording table shipped at `harness/wording-table.tsv`;
+`$OSE_CACHE` (default `~/.cache/open-stats-engine`). Log matching uses the
+wording table shipped at `harness/wording-table.tsv`.
 `score.json` names its hash under `wording_table`.
 
 ## Report a run result
