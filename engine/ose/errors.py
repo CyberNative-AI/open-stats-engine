@@ -16,5 +16,9 @@ class Unsupported(StataError):
         self.cmd = None  # command name, set by dispatch; used for the transcript's last line
 
 
-class ExitDo(Exception):
+class ControlFlow(Exception):
+    """A do-file control statement unwinding the run; never an engine failure."""
+
+
+class ExitDo(ControlFlow):
     """`exit` inside a do-file."""

@@ -4,8 +4,8 @@ import re
 import numpy as np
 
 from .. import missing as M
-from ..errors import StataError, Unsupported
-from ..interp import Block, command
+from ..errors import ExitDo, StataError, Unsupported
+from ..interp import Block, command, exit_under_capture
 
 MAXITER = 10_000_000
 
@@ -60,6 +60,8 @@ def run_block(it, block):
             it.rc = 0
         except Unsupported:
             raise  # as the one-line prefix: the authors' run executed it, so never continue
+        except ExitDo:
+            raise exit_under_capture()
         except StataError as e:
             it.rc = e.rc
         finally:

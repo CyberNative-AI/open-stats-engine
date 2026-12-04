@@ -81,3 +81,72 @@ def test_capture_block_keeps_runtime_return_code(tmp_path, command):
     assert "r(111);" not in lines
     assert "after error" not in lines
     assert "quiet success" not in lines
+
+
+def _transcript(tmp_path):
+    return (tmp_path / "t.log").read_text().splitlines()
+
+
+def test_bare_exit_ends_the_do_file_cleanly(tmp_path):
+    # Invented shape of a replication file that stops before writing its log: data, a summary, exit, then a log.
+    (tmp_path / "w.csv").write_text("w\n4\n9\n14\n")
+    source = ('import delimited "w.csv", clear\nsummarize w\nexit\n'
+              'log using "out.txt", text replace\nsummarize w\nlog close\n')
+    code, last = _run(tmp_path, source)
+    lines = _transcript(tmp_path)
+    assert code == 0
+    assert last == ". exit" and lines[-1] == ". exit"
+    assert not any(line.startswith(("r(", "** ose:")) for line in lines)
+    assert "log using" not in "\n".join(lines)
+    assert not (tmp_path / "out.txt").exists()
+
+
+@pytest.mark.parametrize("line", ["exit 0", "quietly exit", "noisily exit"])
+def test_exit_forms_that_end_the_do_file(tmp_path, line):
+    code, last = _run(tmp_path, f'display "before"\n{line}\ndisplay "after"\n')
+    assert code == 0
+    assert "after" not in _transcript(tmp_path)
+
+
+@pytest.mark.parametrize("line", ["exit 111", "exit, clear", "exit 0, clear"])
+def test_exit_with_a_return_code_or_options_is_unsupported(tmp_path, line):
+    assert _run(tmp_path, f'{line}\ndisplay "after"\n') == (2, "** ose: unsupported: exit")
+    assert "after" not in _transcript(tmp_path)
+
+
+def test_exit_in_a_nested_do_file_returns_to_the_caller(tmp_path):
+    (tmp_path / "inner.do").write_text('display "inner start"\nexit\ndisplay "inner after"\n')
+    code, _ = _run(tmp_path, 'do inner.do\ndisplay "caller after"\n')
+    lines = _transcript(tmp_path)
+    assert code == 0
+    assert "inner start" in lines and "inner after" not in lines
+    assert "end of do-file" in lines and "caller after" in lines
+
+
+def test_exit_inside_a_loop_ends_the_do_file(tmp_path):
+    source = ('foreach k in 1 2 3 {\n    display "pass `k\'"\n    if `k\' == 2 {\n        exit\n    }\n}\n'
+              'display "after loop"\n')
+    assert _run(tmp_path, source)[0] == 0
+    lines = _transcript(tmp_path)
+    assert "pass 1" in lines and "pass 2" in lines
+    assert "pass 3" not in lines and "after loop" not in lines
+
+
+@pytest.mark.parametrize("capture", [
+    "capture exit",
+    "capture quietly exit",
+    "capture {\n    display 1\n    exit\n}",
+    "capture {\n    foreach k in 1 2 {\n        exit\n    }\n}",
+], ids=["line", "line-quietly", "block", "block-loop"])
+def test_exit_under_capture_is_unsupported(tmp_path, capture):
+    # No run shows whether exit under capture ends the file or sets _rc, so the engine refuses.
+    assert _run(tmp_path, f'{capture}\ndisplay "after capture"\n') == (2, "** ose: unsupported: exit")
+    assert 'display "after capture"' not in "\n".join(_transcript(tmp_path))
+
+
+def test_capture_of_a_do_file_that_exits_follows_the_nested_rule(tmp_path):
+    # exit ends inner.do before capture sees anything, so capture records a clean run.
+    (tmp_path / "inner.do").write_text('display "inner start"\nexit\ndisplay "inner after"\n')
+    assert _run(tmp_path, 'capture do inner.do\ndisplay "caller rc=" _rc\n')[0] == 0
+    lines = _transcript(tmp_path)
+    assert "caller rc=0" in lines and "inner after" not in lines

@@ -7,7 +7,7 @@ import numpy as np
 
 from . import missing as M
 from .dataset import Dataset
-from .errors import ExitDo, StataError, Unsupported
+from .errors import ControlFlow, ExitDo, StataError, Unsupported
 from .lexer import Line, logical_lines
 from .macro import MacroExpander
 from . import expr as X
@@ -315,7 +315,7 @@ class Interp:
             if e.cmd is None:
                 e.cmd = word
             raise
-        except StataError:
+        except (StataError, ControlFlow):
             raise
         except (KeyboardInterrupt, SystemExit):
             raise
@@ -343,6 +343,13 @@ class Interp:
 
 # --- prefixes ------------------------------------------------------------------
 
+def exit_under_capture():
+    """`exit` unwinding through `capture` (prefix or block): no run shows where it lands, so refuse."""
+    e = Unsupported("exit under capture")
+    e.cmd = "exit"
+    return e
+
+
 def _capture(it, rest):
     it.quiet += 1
     it.capture_depth += 1
@@ -354,6 +361,8 @@ def _capture(it, rest):
     except Unsupported:
         # Never swallow: the authors' run executed this command; continuing would guess at state.
         raise
+    except ExitDo:
+        raise exit_under_capture()
     except StataError as e:
         it.rc = e.rc
     finally:

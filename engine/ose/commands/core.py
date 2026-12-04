@@ -177,6 +177,8 @@ def cmd_pwd(it, rest):
 
 @command("exit")
 def cmd_exit(it, rest):
+    if rest.strip() not in ("", "0"):
+        raise Unsupported("exit with a return code or options")
     raise ExitDo()
 
 
