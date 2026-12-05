@@ -234,4 +234,6 @@ def _svg(shapes):
             t = s[3].replace("&", "&amp;").replace("<", "&lt;")
             parts.append(f'<text transform="translate({s[1]:.2f},{y(s[2]):.2f}) rotate(-90)" text-anchor="middle">{t}</text>')
     parts.append("</svg>")
-    return "\n".join(parts).encode()
+    # SVG is UTF-8 XML and cannot hold a raw byte that is not UTF-8: a kept byte (a surrogate escape) is drawn as
+    # U+FFFD, as any UTF-8 reader of the log shows it.
+    return "\n".join(parts).encode("utf-8", "surrogateescape").decode("utf-8", "replace").encode()

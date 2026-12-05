@@ -91,5 +91,10 @@ def _run(dofile_text, files, dirs, *, collect_svg, collect_csv=False):
             for log in interpreter.logs:
                 log.f.close()
     if code != 0:
-        return out.getvalue(), [], [], code
-    return out.getvalue(), graphs, csvs, code
+        return _shown(out.getvalue()), [], [], code
+    return _shown(out.getvalue()), graphs, csvs, code
+
+
+def _shown(text):
+    """The transcript as a page shows it: a kept byte that is not UTF-8 (a surrogate escape) becomes U+FFFD."""
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")

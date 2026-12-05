@@ -287,7 +287,7 @@ def _reshape_long(ds, stubs, ids, j, string):
     out = [_rename_column(ds.find(key), ds.find(key).data[rows]) for key in ids]
     j_values = np.array(values, dtype=object if string else np.float64)
     if string:
-        j_width = max(len(value.encode("utf-8")) for value in values)
+        j_width = max(len(value.encode("utf-8", "surrogateescape")) for value in values)
         j_type = f"str{j_width}"
     else:
         j_type = next(t for t in ("int", "long", "double") if fits(j_values, t))

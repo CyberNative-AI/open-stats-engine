@@ -23,7 +23,12 @@ def main(argv=None):
     if a.linesize is not None and not 40 <= a.linesize <= 255:
         ap.error("--linesize must be between 40 and 255")
     dofile = os.path.abspath(a.dofile)
-    out = _open_transcript(a.transcript, dofile, ap) if a.transcript else sys.stdout
+    # Strings keep the bytes they were read with (dta.py); a byte that is not UTF-8 is written back out as itself.
+    if a.transcript:
+        out = _open_transcript(a.transcript, dofile, ap)
+    else:
+        out = sys.stdout
+        _keep_bytes_on(out)
     it = Interp(cwd=cwd, out=out)
     if a.linesize is not None:
         it.settings["linesize"] = str(a.linesize)
@@ -53,6 +58,17 @@ def main(argv=None):
     return code
 
 
+def _keep_bytes_on(stream):
+    """Let a kept byte reach stdout as itself, but only where the stream would otherwise refuse it.
+
+    `surrogateescape` differs from `strict` only on U+DC80..U+DCFF, which `strict` refuses, so the switch cannot
+    change any output that already succeeded. A handler the caller chose (PYTHONIOENCODING=...:replace, or
+    surrogateescape already in a C locale) stays as it is.
+    """
+    if getattr(stream, "errors", None) == "strict" and hasattr(stream, "reconfigure"):
+        stream.reconfigure(errors="surrogateescape")
+
+
 def _open_transcript(path, dofile, parser):
     error = "--transcript must name a different file from the input do-file"
     if os.path.realpath(path) == os.path.realpath(dofile):
@@ -78,7 +94,7 @@ def _open_transcript(path, dofile, parser):
             raise
         return fd
 
-    return open(path, "w", encoding="utf-8", opener=open_checked)
+    return open(path, "w", encoding="utf-8", errors="surrogateescape", opener=open_checked)
 
 
 def _one_line(s):

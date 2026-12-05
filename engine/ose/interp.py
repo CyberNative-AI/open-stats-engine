@@ -45,7 +45,7 @@ class Log:
         # the same open file the session is appended to, so append needs a file the caller can read as well as write;
         # an OSError here (a write-only file, for one) is a file-access failure that `log using` reports.
         if not append:
-            self.f = open(path, "w", encoding="utf-8")
+            self.f = open(path, "w", encoding="utf-8", errors="surrogateescape")
             return
         fd = os.open(path, os.O_RDWR | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o666)
         try:
@@ -54,7 +54,7 @@ class Log:
             if size:
                 os.lseek(fd, size - 1, os.SEEK_SET)
                 sep = os.read(fd, 1) not in (b"\n", b"\r")
-            self.f = open(fd, "a", encoding="utf-8")
+            self.f = open(fd, "a", encoding="utf-8", errors="surrogateescape")
         except BaseException:
             os.close(fd)
             raise

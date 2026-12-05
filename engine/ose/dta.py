@@ -3,6 +3,12 @@
 Written from the publicly documented file layout (formats 113-115 and
 117-119). Reading returns a Dataset; numeric columns become float64 with the
 missing-value encoding described in missing.py.
+
+Text is bytes. Release 118/119 text is read as UTF-8, and a byte that is not
+valid UTF-8 is kept as a surrogate escape (U+DC80-U+DCFF), never replaced with
+U+FFFD, so `use` then `save` writes the same bytes back: a Latin-1 accent in a
+note, label or string value survives a round trip unchanged.
+Releases 113-117 are read as Latin-1 and saved as UTF-8.
 """
 import itertools
 import struct
@@ -71,7 +77,7 @@ class _R:
 
     def cstr(self, n, enc):
         s = self.take(n)
-        return s.split(b"\0", 1)[0].decode(enc, "replace")
+        return s.split(b"\0", 1)[0].decode(enc, "surrogateescape")
 
 
 def read_dta(path):
@@ -97,10 +103,10 @@ def _read_new(buf):
     r.expect("</N><label>")
     enc = "latin-1" if rel == 117 else "utf-8"
     ll = r.u("B") if rel == 117 else r.u("H")
-    label = r.take(ll).decode(enc, "replace")
+    label = r.take(ll).decode(enc, "surrogateescape")
     r.expect("</label><timestamp>")
     tl = r.u("B")
-    timestamp = r.take(tl).decode(enc, "replace")
+    timestamp = r.take(tl).decode(enc, "surrogateescape")
     r.expect("</timestamp></header><map>")
     r.take(14 * 8)
     r.expect("</map><variable_types>")
@@ -125,9 +131,9 @@ def _read_new(buf):
         r.p += 4
         n = r.u("I")
         body = r.take(n)
-        vn = body[:nlen].split(b"\0", 1)[0].decode(enc, "replace")
-        cn = body[nlen:2 * nlen].split(b"\0", 1)[0].decode(enc, "replace")
-        chars.setdefault(vn, {})[cn] = body[2 * nlen:].split(b"\0", 1)[0].decode(enc, "replace")
+        vn = body[:nlen].split(b"\0", 1)[0].decode(enc, "surrogateescape")
+        cn = body[nlen:2 * nlen].split(b"\0", 1)[0].decode(enc, "surrogateescape")
+        chars.setdefault(vn, {})[cn] = body[2 * nlen:].split(b"\0", 1)[0].decode(enc, "surrogateescape")
         r.expect("</ch>")
     r.expect("</characteristics><data>")
     types = []
@@ -151,7 +157,7 @@ def _read_new(buf):
         s = r.take(ln)
         if t == 130:
             s = s[:-1] if s.endswith(b"\0") else s
-            s = s.decode(enc, "replace")
+            s = s.decode(enc, "surrogateescape")
         gso[(v, o)] = s
     r.expect("</strls><value_labels>")
     vlabs = {}
@@ -182,10 +188,10 @@ def _read_new(buf):
                     v = int.from_bytes(b8[:3], "little") if r.e == "<" else int.from_bytes(b8[5:], "big")
                     o = int.from_bytes(b8[3:], "little") if r.e == "<" else int.from_bytes(b8[:5], "big")
                 s = gso.get((v, o), "") if (v, o) != (0, 0) else ""
-                vals.append(s if isinstance(s, str) else s.decode(enc, "replace"))
+                vals.append(s if isinstance(s, str) else s.decode(enc, "surrogateescape"))
             arr = np.array(vals, dtype=object)
         elif t.startswith("str"):
-            arr = np.array([bytes(x).split(b"\0", 1)[0].decode(enc, "replace") for x in block], dtype=object)
+            arr = np.array([bytes(x).split(b"\0", 1)[0].decode(enc, "surrogateescape") for x in block], dtype=object)
         else:
             raw = np.ascontiguousarray(block).view(r.e + NP[t]).reshape(N)
             arr = _to_internal(raw.astype("=" + NP[t]), t)
@@ -204,7 +210,7 @@ def _read_vltable(r, enc):
     txt = r.take(txtlen)
     out = {}
     for o, v in zip(offs, vals):
-        out[v] = txt[o:].split(b"\0", 1)[0].decode(enc, "replace")
+        out[v] = txt[o:].split(b"\0", 1)[0].decode(enc, "surrogateescape")
     return out
 
 
@@ -234,9 +240,9 @@ def _read_old(buf):
         if t == 0 and ln == 0:
             break
         body = r.take(ln)
-        vn = body[:33].split(b"\0", 1)[0].decode(enc, "replace")
-        cn = body[33:66].split(b"\0", 1)[0].decode(enc, "replace")
-        chars.setdefault(vn, {})[cn] = body[66:].split(b"\0", 1)[0].decode(enc, "replace")
+        vn = body[:33].split(b"\0", 1)[0].decode(enc, "surrogateescape")
+        cn = body[33:66].split(b"\0", 1)[0].decode(enc, "surrogateescape")
+        chars.setdefault(vn, {})[cn] = body[66:].split(b"\0", 1)[0].decode(enc, "surrogateescape")
     widths = [int(t[3:]) if t.startswith("str") else SIZE[t] for t in types]
     rowlen = sum(widths)
     data = np.frombuffer(buf, dtype=np.uint8, count=N * rowlen, offset=r.p).reshape(N, rowlen) if N else np.zeros((0, rowlen), np.uint8)
@@ -254,7 +260,7 @@ def _read_old(buf):
         block = data[:, off:off + w]
         off += w
         if t.startswith("str"):
-            arr = np.array([bytes(x).split(b"\0", 1)[0].decode(enc, "replace") for x in block], dtype=object)
+            arr = np.array([bytes(x).split(b"\0", 1)[0].decode(enc, "surrogateescape") for x in block], dtype=object)
         else:
             raw = np.ascontiguousarray(block).view(r.e + NP[t]).reshape(N)
             arr = _to_internal(raw.astype("=" + NP[t]), t)
@@ -299,7 +305,7 @@ def write_dta(ds, path):
     w(b"</K><N>")
     w(struct.pack("<Q", N))
     w(b"</N><label>")
-    lab = (ds.label or "").encode("utf-8")[:320]
+    lab = (ds.label or "").encode("utf-8", "surrogateescape")[:320]
     w(struct.pack("<H", len(lab)) + lab)
     w(b"</label><timestamp>")
     timestamp = time.strftime("%d %b %Y %H:%M")
@@ -324,7 +330,7 @@ def write_dta(ds, path):
     w(b"</variable_types>")
 
     def fixed(s, n):
-        b = (s or "").encode("utf-8")[:n - 1]
+        b = (s or "").encode("utf-8", "surrogateescape")[:n - 1]
         return b + b"\0" * (n - len(b))
 
     mark("varnames")
@@ -342,7 +348,7 @@ def write_dta(ds, path):
     w(b"<characteristics>")
     for vn, d in (ds.chars or {}).items():
         for cn, txt in d.items():
-            body = fixed(vn, 129) + fixed(cn, 129) + txt.encode("utf-8") + b"\0"
+            body = fixed(vn, 129) + fixed(cn, 129) + txt.encode("utf-8", "surrogateescape") + b"\0"
             w(b"<ch>" + struct.pack("<I", len(body)) + body + b"</ch>")
     w(b"</characteristics>")
     mark("data")
@@ -357,7 +363,7 @@ def write_dta(ds, path):
                     enc.append(b"\0" * 8)
                 else:
                     vv, oo = j + 1, i + 1
-                    strls.append((vv, oo, s.encode("utf-8")))
+                    strls.append((vv, oo, s.encode("utf-8", "surrogateescape")))
                     enc.append(struct.pack("<H", vv) + oo.to_bytes(6, "little"))
             cols.append(np.frombuffer(b"".join(enc), dtype=np.uint8).reshape(N, 8) if N else np.zeros((0, 8), np.uint8))
         elif v.type.startswith("str"):
@@ -382,7 +388,7 @@ def write_dta(ds, path):
         offs = []
         for _, t in items:
             offs.append(len(txt))
-            txt += t.encode("utf-8") + b"\0"
+            txt += t.encode("utf-8", "surrogateescape") + b"\0"
         body = struct.pack("<II", len(items), len(txt)) + b"".join(struct.pack("<I", o) for o in offs)
         body += b"".join(struct.pack("<i", int(k)) for k, _ in items) + txt
         w(b"<lbl>" + struct.pack("<I", len(body)) + fixed(name, 129) + b"\0\0\0" + body + b"</lbl>")
@@ -401,5 +407,5 @@ def write_dta(ds, path):
 
 
 def fixed2(s, n):
-    b = (s or "").encode("utf-8")[:n]
+    b = (s or "").encode("utf-8", "surrogateescape")[:n]
     return b + b"\0" * (n - len(b))

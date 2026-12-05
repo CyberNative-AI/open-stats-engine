@@ -184,7 +184,7 @@ def cmd_drop(it, rest):
 
 def _storage_for_new(it, typ, vals, isstr):
     if isstr:
-        n = max([len(s.encode("utf-8")) for s in vals] + [1])
+        n = max([len(s.encode("utf-8", "surrogateescape")) for s in vals] + [1])
         if typ and typ.startswith("str"):
             return typ if typ == "strL" else f"str{max(int(typ[3:] or 1), 1) if typ[3:] else n}"
         return f"str{n}" if n <= 2045 else "strL"
@@ -290,7 +290,7 @@ def cmd_replace(it, rest):
     if v.isstr:
         new = np.where(m, vals, old).astype(object)
         changed = int((new != old).sum())
-        need = max([len(s.encode("utf-8")) for s in new] + [1])
+        need = max([len(s.encode("utf-8", "surrogateescape")) for s in new] + [1])
         if v.type != "strL" and need > int(v.type[3:]):
             v.type = f"str{need}" if need <= 2045 else "strL"
             v.format = default_format(v.type)
@@ -474,7 +474,7 @@ def cmd_compress(it, rest):
         if v.isstr:
             if v.type == "strL":
                 continue
-            need = max([len(s.encode("utf-8")) for s in v.data] + [1])
+            need = max([len(s.encode("utf-8", "surrogateescape")) for s in v.data] + [1])
             cur = int(v.type[3:])
             if need < cur:
                 it.print(f"  variable {v.name} was {v.type} now str{need}")

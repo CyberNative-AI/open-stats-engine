@@ -151,7 +151,7 @@ def cmd_esttab(it, rest):
     path = path_of(it, p.using)
     if not os.path.isdir(os.path.dirname(path) or "."):
         raise Unsupported(f"esttab target directory missing for {target}")
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
+    with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="\n") as f:
         for cells in lines:
             f.write(",".join(_cell(c) for c in cells) + "\n")
     it.print(f"(output written to {target})")
