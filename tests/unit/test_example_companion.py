@@ -60,7 +60,9 @@ def test_companion_matches_engine_bins(tmp_path):
 
 def test_page_offers_companion_only_for_unedited_example():
     js = (WEB / "workspace.js").read_text(encoding="utf-8")
-    assert 'const builtIn = name === "x.svg" && run.inputs.dofile === synthetic;' in js
+    assert (
+        'const builtIn = format.label === "SVG" && name === "x.svg" && run.inputs.dofile === synthetic;' in js
+    )
     assert 'companion.href = "x-histogram.html";' in js
     assert '"x-histogram.html"' in (WEB / "build.py").read_text(encoding="utf-8")
 

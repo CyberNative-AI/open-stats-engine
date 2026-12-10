@@ -268,7 +268,7 @@ def test_rules14_last_statement_of_a_do_file_is_not_read(tmp_path):
         ("display 8", "MATCH", True)]
 
 
-# Rules .14.1: a log file can hold more than one recorded session. The next session's first echo is not evidence that
+# Rules .17: a log file can hold more than one recorded session. The next session's first echo is not evidence that
 # the previous session's last statement had a next do-file line, so rule 7 stops at a session boundary.
 
 def _session(tmp_path, name, body):
@@ -283,7 +283,7 @@ def _session(tmp_path, name, body):
     return text
 
 
-def test_rules14_1_session_boundary_ends_a_do_file(tmp_path):
+def test_rules17_session_boundary_ends_a_do_file(tmp_path):
     first = _session(tmp_path, "s1", "local y 2\nlocal z 1\n")               # the log ends with the run
     second = _session(tmp_path, "s2", "display 8\nlog close\n")
     two = first + second                                                        # one file, two sessions
@@ -299,11 +299,11 @@ def test_rules14_1_session_boundary_ends_a_do_file(tmp_path):
     assert [blk.kind for blk in L.parse_log(second)][:1] == ["plain"]
 
 
-def test_rules14_2_witness_stays_in_its_session(tmp_path):
-    """Section 2, .14.2: a silent command's witness is the next output-bearing block in the same recorded session;
+def test_rules18_witness_stays_in_its_session(tmp_path):
+    """Section 2, .18: a silent command's witness is the next output-bearing block in the same recorded session;
     with none, the session-end fallback looks only at that session."""
     second = _session(tmp_path, "s2", "display 8\nlog close\n")
-    # Under .14.1 the second session's display witnessed the first session's silent `local y 2`.
+    # Under .17 the second session's display witnessed the first session's silent `local y 2`.
     two = _session(tmp_path, "s1", "local y 2\nlocal z 1\n") + second
     rows = {c: (k, ok) for c, k, ok in _rows(L.match_logs(two, two, exit_code=0))}
     assert rows["local y 2"] == ("MATCH", False)               # matched, unwitnessed only
@@ -326,8 +326,8 @@ def test_rules14_2_witness_stays_in_its_session(tmp_path):
     assert rows["display 5"] == ("WRONG", False) and rows["local y 2"] == ("MATCH", False)
 
 
-def test_rules14_3_output_before_a_session_s_first_echo_joins_no_block(tmp_path):
-    """Section 1, .14.3: a log opened inside a loop prints output before its first top-level echo. Those lines belong
+def test_rules19_output_before_a_session_s_first_echo_joins_no_block(tmp_path):
+    """Section 1, .19: a log opened inside a loop prints output before its first top-level echo. Those lines belong
     to no block; they never join the previous session's last block, so they cannot change the first session's rows."""
     native = _session(tmp_path, "s1", "display 5\nlocal y 2\nlocal z 1\n")
     assert native.endswith("\n. local z 1\n. \n")
@@ -357,8 +357,8 @@ def test_rules14_3_output_before_a_session_s_first_echo_joins_no_block(tmp_path)
         assert s1(two, other) == base and s1(other, two) == base and s1(other, other) == base
 
 
-def test_rules14_1_scorer_reads_the_displayed_echo_only(tmp_path):
-    """Section 1, .14.1, stated limit: the echo shows a tab as blanks and section 2 merges runs of blanks, so two
+def test_rules17_scorer_reads_the_displayed_echo_only(tmp_path):
+    """Section 1, .17, stated limit: the echo shows a tab as blanks and section 2 merges runs of blanks, so two
     commands that differ only there read as the same command. A readback shows they differ; the scorer cannot."""
     tab, blank = 'local s "a\tb"\n', 'local s "a b"\n'
     assert _readback(tmp_path, tab, "s") != _readback(tmp_path, blank, "s")
@@ -369,7 +369,7 @@ def test_rules14_1_scorer_reads_the_displayed_echo_only(tmp_path):
 
 
 def test_rules14_4_a_stop_after_a_new_log_header_still_stops(tmp_path):
-    """Section 3, .14.4: a command that opens a log and then fails before the next echo leaves the engine's stop line
+    """Section 3, .20 (.14.4 on the release line): a command that opens a log and then fails before the next echo leaves the engine's stop line
     after the new header, in output that belongs to no block (.14.3). The run still stopped there: that command takes
     the stop, and the session-end fallback credits nothing. Control: the same run with the file present."""
     src = ("display 5\nlocal y 2\nforvalues i = 1/1 {\n  log using s2.log, text replace\n  display 9\n"
@@ -424,8 +424,8 @@ def _status_rows(exp, act, code):
     return {r["cmd"]: (r["cls"], bool(r["ok"]), r["why"]) for r in L.match_logs(exp, act, exit_code=code)}
 
 
-def test_rules14_5_any_failing_process_status_stops_the_run(tmp_path):
-    """Section 3, .14.5: the process status decides whether the run stopped. A process killed by a signal (the harness
+def test_rules21_any_failing_process_status_stops_the_run(tmp_path):
+    """Section 3, .21: the process status decides whether the run stopped. A process killed by a signal (the harness
     sees a negative status), a timeout, or any status outside the CLI's 0-3 contract writes no stop line, and it is a
     CRASH stop all the same: the last block takes it and the session-end fallback credits nothing. With no status at
     all, a clean end cannot be shown, so the fallback credits nothing either. Control: status 0 on the same
@@ -451,8 +451,8 @@ def test_rules14_5_any_failing_process_status_stops_the_run(tmp_path):
     assert {cls for cls, _, _ in r.values()} <= {"MATCH", "AMBIGUOUS"}
 
 
-def test_rules14_5_exit_0_reads_a_stop_shaped_last_line_as_output(tmp_path):
-    """Section 3, .14.5: the CLI writes its stop line only when it exits 1, 2 or 3. On exit 0 a last line that looks
+def test_rules21_exit_0_reads_a_stop_shaped_last_line_as_output(tmp_path):
+    """Section 3, .21: the CLI writes its stop line only when it exits 1, 2 or 3. On exit 0 a last line that looks
     like one is ordinary output. Here a log opened inside a loop is followed by a displayed diagnostic-shaped string,
     which section 1 leaves in output that belongs to no block. Paired with the genuine stop: the same do-file with a
     failing `use` exits 1, and that command takes the stop."""
@@ -504,11 +504,11 @@ def test_rules14_5_exit_0_reads_a_stop_shaped_last_line_as_output(tmp_path):
 REC = "** ose: error: file missing_part.dta not found"
 
 
-def test_rules14_6_the_stop_record_is_found_by_position(tmp_path):
-    """Section 3, .14.6: the CLI's stop record is the transcript's last line, and the scorer finds it by that position,
+def test_rules23_the_stop_record_is_found_by_position(tmp_path):
+    """Section 3, .23: the CLI's stop record is the transcript's last line, and the scorer finds it by that position,
     never by its text. Here a command prints a line equal to the record, opens a log and then genuinely fails after
     the new header. The record is the line after the header; the equal line before the header is ordinary output.
-    The failing command takes the stop (ERROR) whatever the reference shows before the header. Before .14.6 the
+    The failing command takes the stop (ERROR) whatever the reference shows before the header. Before .23 the
     scorer took out the equal line instead and, against a reference without it, gave the failing command AMBIGUOUS
     and ran on as if it had ended cleanly."""
     def run(name, body, present):
@@ -583,8 +583,8 @@ def _case(tmp_path, monkeypatch, files, expected, tag):
             "expected_log": entries[-1]}
 
 
-def test_rules14_6_a_timeout_is_a_held_crash_through_run_case(tmp_path, monkeypatch):
-    """Section 3, .14.6, through the harness entry point. A timeout has no process status: run_case tells the scorer
+def test_rules23_a_timeout_is_a_held_crash_through_run_case(tmp_path, monkeypatch):
+    """Section 3, .23, through the harness entry point. A timeout has no process status: run_case tells the scorer
     the run timed out, and the scorer never reads the transcript's last line as the CLI's record. The run is a CRASH
     held by the last block, and its output, a line shaped like a stop line included, is kept as printed. Paired with
     a real CLI exit 3, where the record is the CLI's and is taken out."""
@@ -639,8 +639,8 @@ def test_rules14_6_a_timeout_is_a_held_crash_through_run_case(tmp_path, monkeypa
     assert m[shaped] == "CRASH"
 
 
-def test_rules14_7_a_timeout_is_scored_with_its_own_transcript_only(tmp_path, monkeypatch):
-    """Section 3, .14.7, through run_case with a real process timeout. The process starts, never opens its
+def test_rules24_a_timeout_is_scored_with_its_own_transcript_only(tmp_path, monkeypatch):
+    """Section 3, .24, through run_case with a real process timeout. The process starts, never opens its
     transcript, and is killed at the time cap. In a clean work directory it is scored with no transcript. On a retry
     in the same work directory after a successful run, the earlier run's transcript is not read: the result is the
     same, no row earns credit, and the kept transcript path holds nothing from the earlier run."""
@@ -680,10 +680,11 @@ def test_rules14_7_a_timeout_is_scored_with_its_own_transcript_only(tmp_path, mo
     assert not [p for p in os.listdir(retry) if ".run-" in p]   # each run's own directory is removed after it
 
 
-def test_rules14_7_equal_error_output_is_counted_and_not_credited(tmp_path):
-    """Section 3, .14.7. The engine stops at a missing file (exit 1). Against a reference with the same error output,
+def test_rules24_equal_error_output_needs_both_echoes_read(tmp_path):
+    """Section 3, .24. The engine stops at a missing file (exit 1). Against a reference with the same error output,
     the failing block is compared: the engine's failing command is the last statement of its transcript, which
-    section 1 does not read, so the equal output is AMBIGUOUS with no credit. It is not ERROR. Against a reference
+    section 1 does not read, so without the do-file the equal output is AMBIGUOUS
+    with no credit. It is not ERROR. Against a reference
     whose error output differs, it is ERROR. Earlier blocks keep their credit; later ones are NOT_RUN."""
     do = tmp_path / "t.do"
     do.write_text("display 5\nuse missing_part.dta\ndisplay 8\n")
@@ -712,3 +713,24 @@ def test_rules14_7_equal_error_output_is_counted_and_not_credited(tmp_path):
     assert other != same
     rows = {r["cmd"]: r for r in L.match_logs(other, actual, exit_code=1)}
     assert rows["use missing_part.dta"]["cls"] == "ERROR" and not rows["use missing_part.dta"]["ok"]
+    # With the case's do-file, .15 reads the failing echo from it: equal error output is a MATCH with credit, and
+    # different error output is still ERROR.
+    src = do.read_text()
+    rows = {r["cmd"]: r for r in L.match_logs(same, actual, exit_code=1, dofile_text=src)}
+    assert (rows["use missing_part.dta"]["cls"], bool(rows["use missing_part.dta"]["ok"])) == ("MATCH", True)
+    rows = {r["cmd"]: r for r in L.match_logs(other, actual, exit_code=1, dofile_text=src)}
+    assert rows["use missing_part.dta"]["cls"] == "ERROR" and not rows["use missing_part.dta"]["ok"]
+
+
+def test_echo_keeps_trailing_blanks_of_a_physical_line(tmp_path):
+    # Logs echo each physical line as typed, trailing blanks included (census 11-27: 131k such echo lines).
+    # At exactly the wrap width (79 at linesize 80) the blank decides whether the next "> " can be a wrap, so a
+    # stripped line read differently from the author's (PNRXXK, two reg3 echoes).
+    first = "display 1 + "
+    first = first + " " * (77 - len(first))  # ". " + first = 79 characters, ending in blanks
+    src = "#delimit ;\n" + first + "\n2 ;\ndisplay 3  \n;\n#delimit cr\n"
+    actual = _run(tmp_path, src)
+    lines = actual.splitlines()
+    i = lines.index(". " + first)
+    assert len(lines[i]) == 79 and lines[i + 1] == "> 2 ;"
+    assert ". display 3  " in lines  # a short line keeps its blanks too

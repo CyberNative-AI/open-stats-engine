@@ -39,17 +39,65 @@ In the `summarize x` output, the `x` row should show **3 observations**,
 **mean 4**, **standard deviation 2**, **min 2** and **max 6**.
 
 For your own run, replace the do-file path and set `--cwd` to the folder the
-do-file should use for relative data paths.
+do-file should use for relative data paths. For a replication example with
+real data, [replay Figure C.2](#replay-figure-c2).
+
+Exit 0 means a clean exit: the do-file ran to its last line, or stopped at an
+`exit` of its own; 1 a runtime error or a do-file that could not be found; 2
+an unsupported command, where the run stopped; 3 an internal failure. Add `--transcript /abs/path/FILE.log` to keep the log.
+`docs/examples/ci-exit-status/` shows a CI job that releases only when every
+do-file's last command ran.
+
+If the do-file uses an absolute directory from the author's computer, give
+the CLI its local equivalent with `--path-map 'AUTHOR=LOCAL'`. For example,
+`--path-map 'D:\Projects\Study=replication'` directs paths under that author
+directory to `replication` under the starting `--cwd`. Repeat the option for
+other directories. The longest matching directory prefix takes precedence.
+The map applies to file reads, writes and directory commands. The CLI reports
+the bindings on stderr and echoes the do-file as written. If an unmapped
+read or `cd` fails on an absolute author path, the CLI checks for the
+longest matching path suffix under the starting `--cwd`. One match produces
+a `--path-map` hint on stderr. If several paths match, stderr lists them.
+Confirm the directory against the package before rerunning with the map.
+
+## Replay Figure C.2
+
+Download `conjointanalysis.do` and `conjoint_all.dta` into a new working
+folder.
+[Qi and Dorssom’s replication deposit](https://doi.org/10.7910/DVN/9N6PBH)
+also contains the authors’ `conjointanalysis.log`. **Keep their log outside
+the working folder.** Line 2 of the do-file writes a new log of the same name
+and replaces any copy there.
+
+Create both output directories and run from the engine repository root:
+
+    mkdir /path/to/deposit/Figures /path/to/deposit/Tables
+    PYTHONPATH=engine .venv/bin/python -m ose run /path/to/deposit/conjointanalysis.do --cwd /path/to/deposit
+
+The run reaches the last line with exit code 0. It writes 18 figures under
+`Figures` and two tables, `Tables/c9.txt` and `Tables/c10.txt`. Every command
+in this do-file matches the authors' log under the
+[matching rules](docs/matching-rules.md).
+
+Open `/path/to/deposit/Figures/choice_ideo_amce.png`. Line 117 writes this
+3024 × 864 PNG.
+
+In the **Conservative** panel, find **Distribution of tax burden**. The hollow
+ring at 0 on **Progressive taxes** marks the reference level. The filled dot
+on **Regressive taxes** is −0.108 (95% CI −0.139 to −0.078). Averaged over
+the other attributes, conservatives chose proposals with regressive taxes
+about 11 percentage points less often than proposals with progressive taxes.
 
 ## Limits and affiliation
 
 **Status: early.** Many commands are not built yet. Each one the engine lacks
 stops the run with "not implemented".
 
-Data comes in from `.dta` files and from comma-separated files through
+Data comes in from `.dta` files and from delimited text files through
 `import delimited` and `insheet` ([what the reader does](docs/estimators/import-delimited.md)).
-The reader splits on commas only: a file with a tab or semicolon outside quotes
-stops with "not implemented" for now, and so does an integer that would lose digits.
+Without `delimiters()` the reader splits on commas, and a file with a tab or
+semicolon outside quotes stops with "not implemented"; `delimiters(";")` or
+`delimiters(tab)` reads it. An integer that would lose digits also stops.
 
 Open Stats Engine is an independent project. It is not affiliated with,
 endorsed by or sponsored by StataCorp LLC. Stata is a registered trademark of
@@ -63,6 +111,15 @@ comes from a held-out set whose expected outputs the people building the
 engine do not read. The matching rules are in `docs/matching-rules.md`; each
 change to them carries a date and a reason.
 
+On this release the open set scores 3,838 of 6,709 commands matched (57.2%),
+3,302 strict, with 65 counted `WRONG` across 48 cases in 27 packages.
+[Known differences](docs/known-differences.md) lists each of the 65 by case
+and line, with what differs: 41 are layout or wording from another release
+with every number equal, 1 is one number in the seventh significant digit,
+10 report on the authors' own computer, 4 compare a deposited do-file with a
+different run, and 9 differ from the data import on. It also names the one
+place where the engine now refuses a fit instead of printing it.
+
 Anything the engine does not support stops with "not implemented". It never
 prints a guessed number.
 
@@ -75,6 +132,12 @@ From the repository root, run the unit tests.
   -m pytest -q tests/unit \
   -p no:cacheprovider
 ```
+
+A set run skips a case whose file marks it opt-in (the two `dv-R7RYIV`
+cases, whose files include IPUMS International extracts under individual
+licences): it prints one `skipped <id>` line each, downloads none of its files
+and lists it as `skipped_opt_in`, outside the score; name it with `--case` to
+run it.
 
 To score one case, use its ID (the file name under `tests/cases/open/`
 without `.json`). This downloads only that case's package.
@@ -108,6 +171,41 @@ package from its archive at test time, checks its SHA-256 and keeps it in
 `$OSE_CACHE` (default `~/.cache/open-stats-engine`). Log matching uses the
 wording table shipped at `harness/wording-table.tsv`.
 `score.json` names its hash under `wording_table`.
+
+If a case's input can't be fetched, the harness skips that case, runs the
+others and exits `1`. It still writes both reports. In `results.json` the
+skipped case has `status fetch_failed`, and its `stderr` names the Dataverse
+file ID and the reason: `the download failed` or `sha256 mismatch`. `score.json`
+lists the skipped cases under `fetch_failed`, and its score covers only the
+cases that ran, so don't compare it with a full-set score. If the download
+failed because you were offline or the archive was down, run the same command
+again once it's reachable. Once a run starts, the harness clears the previous
+reports from its output folder. An unmatched `--case` ID, including an empty
+string, exits `2` before changing the output folder. The error lists close
+IDs when it finds any. Omit `--case` to run the entire set.
+
+Each case runs on private copies of its files, read-only, so a run never
+changes the cache. When the do-file saves over a deposited dataset with a
+literal file name, that file's copy is writable and the replay's own save
+replaces it. If the do-file both reads and saves that file in an order the
+harness can't settle before the run (inside a loop, a braced block, a
+program or a nested do-file, or behind a guard that may skip the save), the
+case is not run: it has `status staging_refused`, its `stderr` names the
+file and the do-file lines, `score.json` lists it under `staging_refused`,
+and the harness exits `1` after running the others.
+
+The engine runs on the Python that runs `harness/run.py`, unless the
+environment variable `OSE_PYTHON` names another one. When it does, the harness
+says so on its first line of error output, and every case in `results.json`
+has `engine_python: OSE_PYTHON` (otherwise `default`). If a case with
+`engine_python: OSE_PYTHON` reports a missing module, check the Python named
+by the override. A relative `OSE_PYTHON` is read from the folder
+you run the harness in. If the harness can't start that Python at all, each
+case has `status not_started`, its `stderr` says why in one line, the score
+leaves those cases out and the harness exits `1`. To run without the
+variable, put `env -u OSE_PYTHON` in front of the same command. In a
+case's engine `stderr`, the harness replaces the paths to your clone,
+the harness work folder and your home folder with `<repo>`, `<work>` and `~`.
 
 ## Report a run result
 

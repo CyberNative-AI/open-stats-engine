@@ -4,25 +4,91 @@ import re
 import numpy as np
 
 from .. import missing as M
-from ..errors import ExitDo, StataError, Unsupported
+from ..errors import ExitDo, LoopExit, StataError, Unsupported
 from ..interp import Block, command, exit_under_capture
 
 MAXITER = 10_000_000
+
+LEGACY_FOR_PRODUCT = re.compile(
+    r"@\s+in\s+any\s+([A-Za-z_][A-Za-z0-9_]*(?:\s+[A-Za-z_][A-Za-z0-9_]*)*)"
+    r"\s*:\s*(gen\s+([A-Za-z0-9_@]+)\s*=\s*"
+    r"([A-Za-z0-9_@]+)\s*\*\s*([A-Za-z0-9_@]+))"
+)
+VARIABLE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}")
+
+
+@command("for")
+def cmd_for(it, rest):
+    """Expand the witnessed literal list into single variable products."""
+    match = LEGACY_FOR_PRODUCT.fullmatch(rest)
+    if match is None:
+        raise Unsupported("legacy for outside the literal-list generate product form")
+    items, body, target, left, right = match.groups()
+    items = items.split()
+    if target.count("@") != 1 or (left + right).count("@") != 1:
+        raise Unsupported("legacy for requires one placeholder in the target and one in the product")
+    if len(set(items)) != len(items) or any(
+        not VARIABLE_NAME.fullmatch(name.replace("@", item))
+        for item in items for name in (target, left, right)
+    ):
+        raise Unsupported("legacy for has a repeated item or an invalid expanded variable name")
+
+    for item in items:
+        expanded = body.replace("@", item)
+        it.out()
+        it.print_wrapped("->  " + expanded)
+        it.exec_line(expanded, expand=False)
 
 
 def _run_body(it, block):
     it.run_tree(block.body, echo=False)
 
 
-class _Break(Exception):
-    pass
+def _pass(it, block):
+    """One pass of a loop body; False when `continue, break` leaves the loop."""
+    it.loop_depth += 1
+    try:
+        _run_body(it, block)
+    except LoopExit as signal:
+        return not signal.leave
+    finally:
+        it.loop_depth -= 1
+    return True
 
 
-def run_block(it, block):
+def _head(it, block):
     head = it.macro.expand(block.head.text).strip()
     head = head[:-1].rstrip()  # drop '{'
     word = head.split(None, 1)[0] if head else ""
-    rest = head[len(word):].strip()
+    return word, head[len(word):].strip()
+
+
+def is_branch(block, *, frame=False):
+    """An `if` or `else` block (or, with frame=True, a `frame name` block),
+    whose echo at do-file level is line by line."""
+    word = block.head.text.split(None, 1)[0] if block.head.text.strip() else ""
+    return word in ("if", "else") or (frame and word == "frame")
+
+
+def branch_taken(it, block):
+    """Evaluate an if/else head, update the else state, and say whether its body runs."""
+    word, rest = _head(it, block)
+    if word == "if":
+        return _if_taken(it, rest)
+    if rest.startswith("if"):
+        return _if_taken(it, rest[2:].strip(), is_else=True)
+    if rest:
+        raise StataError("invalid syntax", 198)
+    taken = it._else_pending
+    it._else_pending = False
+    return taken
+
+
+def run_block(it, block):
+    word, rest = _head(it, block)
+    if word == "frame":
+        from .frames import run_frame
+        return run_frame(it, rest, block)
     if word in ("foreach",):
         return _foreach(it, rest, block)
     if word in ("forvalues", "forval", "forv", "forva", "forvalu", "forvalue"):
@@ -55,6 +121,7 @@ def run_block(it, block):
         return
     if word in ("capture", "cap", "capt"):
         it.quiet += 1
+        depth, it.loop_depth = it.loop_depth, 0  # `continue` inside a capture block is not witnessed
         try:
             _run_body(it, block)
             it.rc = 0
@@ -66,6 +133,7 @@ def run_block(it, block):
             it.rc = e.rc
         finally:
             it.quiet -= 1
+            it.loop_depth = depth
         return
     raise Unsupported(f"block starting with {word}")
 
@@ -94,7 +162,8 @@ def _foreach(it, rest, block):
             items = [it.num_to_macro(x) for x in numlist(arg)]
     for v in items:
         it.locals[name] = v
-        _run_body(it, block)
+        if not _pass(it, block):
+            break
 
 
 def _split_items(s):
@@ -168,7 +237,8 @@ def _forvalues(it, rest, block):
     k = 0
     while (x <= b + 1e-12) if st > 0 else (x >= b - 1e-12):
         it.locals[name] = it.num_to_macro(round(x, 12))
-        _run_body(it, block)
+        if not _pass(it, block):
+            break
         k += 1
         x = a + st * k
         if k > MAXITER:
@@ -182,44 +252,45 @@ def _while(it, block):
         v = it.eval_scalar_expr(cond)
         if isinstance(v, str) or v == 0:
             break
-        _run_body(it, block)
+        if not _pass(it, block):
+            break
         k += 1
         if k > MAXITER:
             raise StataError("too many iterations", 198)
 
 
 def _if(it, cond, block, is_else=False):
+    if _if_taken(it, cond, is_else):
+        _run_body(it, block)
+
+
+def _if_taken(it, cond, is_else=False):
     if is_else and not it._else_pending:
-        return
+        return False
     v = it.eval_scalar_expr(cond)
     if isinstance(v, str):
         raise StataError("type mismatch", 109)
-    if v != 0:
-        it._else_pending = False
-        _run_body(it, block)
-    else:
-        it._else_pending = True
+    it._else_pending = v == 0
+    return v != 0
 
 
 @command("if", raw=True)
 def cmd_if(it, rest):
     """One-line `if exp command`."""
-    # rest = "exp command"; split at the first top-level position where the
-    # expression ends. We try progressively longer prefixes.
+    # rest = "exp command"; the expression is the longest space-separated prefix that parses, with a
+    # command left after it. A shorter rule ("first prefix whose one-token extension fails") cut
+    # `x == 1 cmd` after `x`, since `x ==` does not parse.
+    from .. import expr as X
     toks = rest.split(" ")
-    for k in range(1, len(toks)):
+    for k in range(len(toks) - 1, 0, -1):
         cond = " ".join(toks[:k])
         cmd = " ".join(toks[k:])
+        if not cmd.strip():
+            continue
         try:
-            from .. import expr as X
             X.parse(cond)
         except StataError:
             continue
-        try:
-            X.parse(" ".join(toks[:k + 1]))
-            continue
-        except StataError:
-            pass
         v = it.eval_scalar_expr(cond)
         if v != 0:
             it._else_pending = False
@@ -239,4 +310,10 @@ def cmd_else(it, rest):
 
 @command("continue", raw=True)
 def cmd_continue(it, rest):
-    raise Unsupported("continue")
+    leave = re.fullmatch(r"(,\s*break)?", rest.strip())
+    if leave is None:
+        raise Unsupported("continue with options other than break")
+    if not it.loop_depth or it.capture_depth:
+        # Outside a loop of this do-file, or under capture: no witnessed behaviour.
+        raise Unsupported("continue outside a loop body")
+    raise LoopExit(leave=bool(leave[1]))

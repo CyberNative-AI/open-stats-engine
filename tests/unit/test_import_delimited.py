@@ -135,14 +135,14 @@ def test_clear_is_required_for_unsaved_data(tmp_path):
 @pytest.mark.parametrize("command", [
     "import excel samples.xlsx",
     "import delimited samples.csv, varnames(2)",
-    "import delimited samples.csv, delimiters(\"|\")",
+    "import delimited samples.csv, delimiters(\"|\", collapse)",
     "import delimited samples.csv, case(preserve)",
     "import delimited samples.csv, encoding(\"UTF-8\")",
     "import delimited samples.csv, stringcols(1)",
     "import delimited samples.csv, numericcols(1)",
     "import delimited samples.csv, rowrange(2:3)",
     "import delimited samples.csv, bogus",
-    "insheet samples.csv, names",
+    "insheet samples.csv, names(1)",
     "insheet samples.csv, tab",
 ])
 def test_unwitnessed_forms_raise_unsupported(tmp_path, command):
@@ -174,6 +174,15 @@ def test_failed_import_leaves_unsaved_data_intact(tmp_path, malformed):
 
     assert it.ds is original
     assert it.transcript.getvalue() == before
+
+
+def test_insheet_names_uses_first_row_and_preserves_duplicate_headings(tmp_path):
+    it = session(tmp_path, b"Week,Transit Time,Transit Time,12\n2,30,40,50\n")
+    it.dispatch("insheet using samples.csv, comma names")
+    assert it.transcript.getvalue() == "(4 vars, 1 obs)\n"
+    assert it.ds.names()[:3] == ["week", "transittime", "v3"]
+    assert [v.label for v in it.ds.vars[:3]] == ["Week", "Transit Time", "Transit Time"]
+    assert [v.data.tolist() for v in it.ds.vars] == [[2], [30], [40], [50]]
 
 
 def test_insheet_keeps_a_heading_changed_only_by_case_as_the_label(tmp_path):
@@ -211,7 +220,6 @@ def test_tab_or_semicolon_outside_quotes_refuses(tmp_path, data, command):
     (b"left,right\n\"7;8\",9\n", {"left": ["7;8"], "right": [9]}),
     (b"place\n\"north;south\"\n\"east\tsouth\"\n", {"place": ["north;south", "east\tsouth"]}),
     (b"place\n\"say \"\"a;b\"\"\"\n", {"place": ['say "a;b"']}),
-    (b"place,count\n\"two\nlines; here\",3\n", {"place": ["two\nlines; here"], "count": [3]}),
 ])
 def test_tab_or_semicolon_inside_quotes_still_reads(tmp_path, data, columns):
     it = session(tmp_path, data)

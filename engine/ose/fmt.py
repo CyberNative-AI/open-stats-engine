@@ -43,11 +43,23 @@ def gnum(x, w=9):
         s = lead(strip0(f"{x:.{dec}f}"))
         if s not in ("", "-", ".", "-.") and len(s.lstrip("-")) <= budget:
             return s
+    return _exponent_text(x, budget)
+
+
+def _exponent_text(x, budget):
+    """Exponent form with every mantissa digit the budget allows (no stripping of trailing zeros).
+
+    The mantissa takes the room left after the exponent ('e-18' is four characters, so %9.0g keeps two
+    decimals, %8.0g one, %7.0g none). A three-digit exponent costs a character and takes one decimal.
+    A carry that lengthens the exponent ('9.99e-100' rounds up) is caught by the length check.
+    """
     mant = max(budget - 6, 0)
-    s = f"{x:.{mant}e}"
-    m, e = s.split("e")
-    m = strip0(m) if "." in m else m
-    return f"{m}e{e[0]}{int(e[1:]):02d}"
+    while True:
+        m, e = f"{x:.{mant}e}".split("e")
+        tail = f"e{e[0]}{int(e[1:]):02d}"
+        if mant == 0 or len(m.lstrip("-")) + len(tail) <= budget:
+            return m + tail
+        mant -= 1
 
 
 def commas(s):
@@ -109,3 +121,26 @@ def fmt_any(x, f):
 def fmt_width(f):
     m = re.match(r"^%-?0?(\d+)", f)
     return int(m.group(1)) if m else 9
+
+
+CONSTRAINT_INDENT = 7         # continuation lines start under the constraint text: " ( 1)  " is 7 wide
+
+
+def constraint_lines(number, text, width):
+    """A `test`/`testparm`/`lincom` constraint line ` ( n)  text`, word-wrapped to the printed width.
+
+    Census of the Dataverse logs (counts only, 2026-12-05; docs/estimators/regress.md):
+    1,721 constraint lines wrap in 20 logs, always onto lines indented 7 spaces, never with `> `. In 14 logs
+    (widths 56 to 178, about 1,690 lines) every break is a greedy fill: a kept line reaches the width exactly
+    (slack 0, 199 lines) and the next word would pass it by at least 1. The other 7 logs break narrower than their
+    header width (a mid-run `set linesize` fits them); the engine always fills to its current width.
+    Returns the lines, or None when one word does not fit (no log shows that).
+    """
+    words = text.split()
+    lines = [f" ({number:2d})  {words[0]}"]
+    for word in words[1:]:
+        if len(lines[-1]) + 1 + len(word) <= width:
+            lines[-1] += " " + word
+        else:
+            lines.append(" " * CONSTRAINT_INDENT + word)
+    return None if any(len(line) > width for line in lines) else lines

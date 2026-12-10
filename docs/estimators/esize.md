@@ -1,0 +1,9 @@
+# Two-sample effect sizes
+
+The engine accepts `esize twosample y if flag == 0, by(group) all` at 95% confidence, with an optional `level(95)`. The selected sample must have two unlabeled numeric groups coded 0 and 1, at least two values and a nonzero sample SD per group, no missing outcomes or group codes, and pooled residual degrees of freedom from 924 to 945. The sign is the mean for group 0 minus the mean for group 1.
+
+Let `q = sqrt(1/n0 + 1/n1)`. Cohen's d divides the mean difference by the pooled SD. Its confidence limits come from inverting the noncentral t distribution at `d/q` with `n0+n1−2` degrees of freedom and multiplying the noncentralities by `q`. Glass's two estimates divide by the respective group SD and use the corresponding `n−1` degrees of freedom for inversion. Negative pivots use symmetry with exchanged limits. The group-0 point-biserial correlation and its limits map the d row by `x / hypot(x, sqrt(df) * q)`.
+
+Hedges's g scales all three d cells by the gamma-ratio correction. The publisher's formula documentation supports the exact correction. The admitted output agrees at display precision with both that correction and `1 − 3/(4df−1)`. The engine requires agreement under the accepted seven-place rule for all three cells and under the engine's normal formatter before emitting the table. Each emitted cell must also agree with the seven-place rule. Other options, different sample qualifiers and reads of stored results are unsupported. [Publisher's formula documentation](https://www.stata.com/manuals/resize.pdf)
+
+The open EX9SDT Main Paper case pins the source DOI, licence and file hashes. Its three author tables provide 45 numerical comparisons. Independent fixtures calculated from the deposited data use sample moments and SciPy noncentral t inversion. Reversing the group assignments provides a separate control for the sign, group-specific Glass scales and exchanged interval endpoints.

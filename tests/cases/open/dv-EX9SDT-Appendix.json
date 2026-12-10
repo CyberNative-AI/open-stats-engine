@@ -1,0 +1,37 @@
+{
+ "id": "dv-EX9SDT-Appendix",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/EX9SDT",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/EX9SDT",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-25"
+ },
+ "files": [
+  {
+   "path": "your_path_here/Data_Clean.dta",
+   "file_id": 10871678,
+   "original": true,
+   "sha256": "10d4f47223b1e3034d6390e16f60beaf00c134106769c7eca0f7cddae009ba37"
+  },
+  {
+   "path": "Appendix.do",
+   "file_id": 10871677,
+   "original": false,
+   "sha256": "f18b33d36cba6a4d3a12ad2130f59a87d811d53aa2920843a8e066202d20d0ef"
+  }
+ ],
+ "dofile": "Appendix.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 10871675,
+  "sha256": "a3156d227eba87d7ef3f48241ca80cf42daeb36c70710861678f2f3ff8e5f36b"
+ },
+ "dirs": [
+  "your_path_here/Figures/Appendix",
+  "your_path_here/Tables/Appendix"
+ ]
+}

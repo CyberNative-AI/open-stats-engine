@@ -1,0 +1,43 @@
+{
+ "id": "dv-YVFD9A-Covidrisk_appendix",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/YVFD9A",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/YVFD9A",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "licence_note": "",
+  "retrieved": "2026-11-27"
+ },
+ "files": [
+  {
+   "path": "Covidrisk_appendix.do",
+   "file_id": 6385733,
+   "original": false,
+   "sha256": "c77ed9b80882ab700a528161656ba622720292f9e42f208d0fa49d51832d4c66"
+  },
+  {
+   "path": "data/Covidrisk_wave1.dta",
+   "file_id": 6385731,
+   "original": true,
+   "sha256": "55716401b84913629db628aa9b6394621714a1c7dc2195f97fa390ca9bdcc561",
+   "note": "Deposited original is data/Covidrisk_wave1.dta (Stata 14); Dataverse lists it as Covidrisk_wave1-1.tab. File 6385755 is a different deposit whose original is a CSV."
+  },
+  {
+   "path": "data/Covidrisk_wave2.dta",
+   "file_id": 6385737,
+   "original": true,
+   "sha256": "bf5e0ff679c658106d22ccfac0f68c0aa6c2117d9eb94416c4a9fbc8459bd478"
+  }
+ ],
+ "dofile": "Covidrisk_appendix.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 6385734,
+  "sha256": "fccd116bc003a06f21459c49b7a3b9bc89953e9385e65816d93f1a4c1aa27682"
+ },
+ "dirs": [
+  "figures_tables"
+ ]
+}

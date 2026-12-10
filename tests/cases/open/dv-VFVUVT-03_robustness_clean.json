@@ -1,0 +1,40 @@
+{
+ "id": "dv-VFVUVT-03_robustness_clean",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/VFVUVT",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/VFVUVT",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "Original data/Original_R8.dta",
+   "file_id": 13211012,
+   "original": false,
+   "sha256": "4dc1847a850e8e2d3505a992995a5e4250b10d29b4ae59d275c09a4393830a63"
+  },
+  {
+   "path": "Original data/Original_gtd.dta",
+   "file_id": 13211011,
+   "original": true,
+   "sha256": "e3a6cefd9e468d506f9b32872cbc714bf1efe5e9daba75f79930ebfbad61b3b7"
+  },
+  {
+   "path": "03_robustness_clean.do",
+   "file_id": 13211003,
+   "original": false,
+   "sha256": "6872df02c773a47fdd07a7b798a063b681011da430e0f473582228fd42e1ae77"
+  }
+ ],
+ "dofile": "03_robustness_clean.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 13210998,
+  "sha256": "a3906cd3b9c0b7748d8db4a406e9bd321649aa882faa8dcf95f71477cdc73f9b"
+ },
+ "dirs": []
+}

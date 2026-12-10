@@ -1,0 +1,46 @@
+{
+ "id": "dv-H0TT9U-Doucette_dominican_replication",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/H0TT9U",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/H0TT9U",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "retrieved": "2026-11-26",
+  "licence_note": "Log Dominicanlog.log (file 3823737) is the only log; 99.3% of its counted commands occur in this do-file. Log was written from a do typed at the prompt over a temp copy."
+ },
+ "files": [
+  {
+   "path": "Dominican_final.dta",
+   "file_id": 3823734,
+   "original": true,
+   "sha256": "36dfb6a549f61b9ea77963e29209657265dc40820a4a7332d71dbd36ce2ef480"
+  },
+  {
+   "path": "Dominican_alt_final.dta",
+   "file_id": 3823735,
+   "original": true,
+   "sha256": "8073887387ed414034e819d22f07b56efc089be16b4a1009cf393adf17fb480d"
+  },
+  {
+   "path": "Dominican_alt_nitaly_final.dta",
+   "file_id": 3823736,
+   "original": true,
+   "sha256": "21d2e062600d6d74cb73dd489922f7ad4616671c2418f0b80f2a4b4333a9dec2"
+  },
+  {
+   "path": "Doucette_dominican_replication.do",
+   "file_id": 3823738,
+   "original": false,
+   "sha256": "776a1cb9c5daaa76926cf33b5ffa3c05dd8e29942421e83459fb8854e019093c"
+  }
+ ],
+ "dofile": "Doucette_dominican_replication.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 3823737,
+  "sha256": "643b9e9945a635ab13a033e95ef74387d5abc2ef7e046043457b4ab4ac35762c"
+ },
+ "dirs": []
+}

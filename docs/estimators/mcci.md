@@ -1,0 +1,7 @@
+# mcci
+
+The immediate command takes four integer counts in row order. Rows are case exposure and columns are control exposure. This output is witnessed by the CC0 EX9SDT Main Paper do-file at line 186 and its author log at lines 629–648. The open manifest binds both files.
+
+The difference interval uses the paired plug-in variance of the signed discordance indicator and widens each end by one count divided by the table total. The marginal ratio uses a paired delta interval on the log scale. The relative difference is one minus the ratio of the unexposed margins, with a paired delta interval on the original scale. The odds ratio is the quotient of the discordant counts. Its interval maps equal-tailed Clopper–Pearson limits to odds. Independent binomial tail inversion and beta quantiles agree for the authored odds interval. [Publisher's methods reference](https://www.stata.com/manuals/repitab.pdf)
+
+The uncorrected chi-square gives the displayed statistic and the inclusive two-sided binomial tail gives the exact p-value. The author log rounds both significance probabilities to four places. The command refuses before printing if the asymptotic tail and Yates alternative or the exact tail and mid-p alternative display different values. An invented table exercises each refusal independently. The command uses the default 95% level and refuses options, qualifiers, zero discordant counts, counts outside the table width, and access to stored results.

@@ -3,15 +3,23 @@
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-from build import BUILD, REPLICATION_DATA
+from build import BUILD, REPLICATION_DATA, REPLICATION_PAGE, replication_page
 
 CSP = (
     "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; "
     "font-src 'self'; img-src 'self' blob:; worker-src 'self'; connect-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
+# x-histogram.html is a script-free text alternative with an inline <style> and data: fonts.
+# It alone may use them; default-src 'none' still blocks every script. A public host sends the same.
+STANDALONE_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; font-src data:; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+STANDALONE = {"/x-histogram.html"}
 
 
 class WorkspaceHandler(SimpleHTTPRequestHandler):
@@ -20,12 +28,22 @@ class WorkspaceHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, **kwargs)
 
     def translate_path(self, path):
-        if self.research and urlsplit(path).path == "/examples/final.dta":
-            return str(REPLICATION_DATA)
-        return super().translate_path(path)
+        if self.research:
+            route = unquote(urlsplit(path).path)
+            if route in ("/", "/index.html"):
+                return str(REPLICATION_PAGE)
+            if route == "/examples/final.dta":
+                return str(REPLICATION_DATA)
+        resolved = super().translate_path(path)
+        # Judge the decoded filesystem path, so /%65xamples/ or //examples/ cannot reach
+        # author files left by an earlier opt-in build.
+        if not self.research and Path(resolved).is_relative_to(BUILD / "examples"):
+            return str(BUILD / "examples-not-served")
+        return resolved
 
     def end_headers(self):
-        self.send_header("Content-Security-Policy", CSP)
+        standalone = unquote(urlsplit(self.path).path) in STANDALONE
+        self.send_header("Content-Security-Policy", STANDALONE_CSP if standalone else CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
@@ -51,8 +69,21 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not (BUILD / "ose.zip").is_file():
         parser.error("Run python3 web/build.py first.")
-    if args.with_replication_data and not REPLICATION_DATA.is_file():
-        parser.error("Run python3 web/build.py --with-replication-data first.")
+    if args.with_replication_data:
+        examples = BUILD / "examples"
+        inputs = (REPLICATION_DATA, REPLICATION_PAGE, examples / "figure-a1.do",
+                  examples / "table-2.do", examples / "workspace.json",
+                  examples / "HNPXO1-LICENSE.txt")
+        if not all(path.is_file() for path in inputs):
+            parser.error("Run python3 web/build.py --with-replication-data first.")
+        try:
+            current = REPLICATION_PAGE.read_text(encoding="utf-8") == replication_page(
+                (BUILD / "index.html").read_text(encoding="utf-8"))
+        except ValueError as error:
+            parser.error(str(error))
+        if not current:
+            parser.error("The replication page is out of date. "
+                         "Run python3 web/build.py --with-replication-data again.")
     handler = partial(WorkspaceHandler, directory=str(BUILD), research=args.with_replication_data)
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
         print(f"Open http://127.0.0.1:{server.server_port}/", flush=True)

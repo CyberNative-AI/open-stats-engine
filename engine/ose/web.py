@@ -1,6 +1,7 @@
-"""In-memory transcripts, SVG plots and CSV exports for the browser worker."""
+"""In-memory transcripts, graphs and CSV exports for the browser worker."""
 
 from io import StringIO
+from os.path import abspath
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -27,8 +28,39 @@ def run_with_svg(
 def run_with_outputs(
     dofile_text: str, files: dict[str, bytes], dirs: tuple[str, ...] = ()
 ) -> tuple[str, list[tuple[str, bytes]], list[tuple[str, bytes]], int]:
-    """Return the transcript, SVG plots, CSV exports and engine exit code."""
-    return _run(dofile_text, files, dirs, collect_svg=True, collect_csv=True)
+    """Return the transcript, SVG/PNG/EPS exports, CSV exports and engine exit code."""
+    return _run_with_outputs(dofile_text, files, dirs)
+
+
+def run_with_browser_outputs(
+    dofile_text: str, files: dict[str, bytes], dirs: tuple[str, ...] = ()
+) -> tuple[str, list[tuple[str, bytes]], list[tuple[str, bytes]], int, list[str]]:
+    """Return the usual outputs and the paths of successful PDF graph writes."""
+    written_pdfs: list[str] = []
+    log, graphs, csvs, code = _run_with_outputs(dofile_text, files, dirs, written_pdfs=written_pdfs)
+    pdf_paths = set(written_pdfs)
+    # A PDF may have a figure or CSV suffix. Keep a later non-PDF replacement at the same path.
+    graphs = [(name, data) for name, data in graphs if not (name in pdf_paths and data.startswith(b"%PDF-"))]
+    csvs = [(name, data) for name, data in csvs if not (name in pdf_paths and data.startswith(b"%PDF-"))]
+    return log, graphs, csvs, code, written_pdfs
+
+
+def _run_with_outputs(dofile_text, files, dirs, *, written_pdfs=None):
+    return _run(
+        dofile_text, files, dirs, collect_svg=True, collect_csv=True,
+        figure_patterns=_FIGURE_PATTERNS, written_pdfs=written_pdfs,
+    )
+
+
+def run_with_figures(
+    dofile_text: str, files: dict[str, bytes], dirs: tuple[str, ...] = ()
+) -> tuple[str, list[tuple[str, bytes]], int]:
+    """Return the transcript, every SVG, PNG and EPS export (PDF is not collected) and the engine exit code."""
+    log, graphs, _, code = _run(dofile_text, files, dirs, collect_svg=True, figure_patterns=_FIGURE_PATTERNS)
+    return log, graphs, code
+
+
+_FIGURE_PATTERNS = ("*.[sS][vV][gG]", "*.[pP][nN][gG]", "*.[eE][pP][sS]")
 
 
 class InputPathError(ValueError):
@@ -51,12 +83,22 @@ def _exports(root, files, pattern):
     return exports
 
 
-def _run(dofile_text, files, dirs, *, collect_svg, collect_csv=False):
+def _run(dofile_text, files, dirs, *, collect_svg, collect_csv=False, figure_patterns=("*.svg",), written_pdfs=None):
     out = StringIO()
     with TemporaryDirectory(prefix="ose-web-") as temporary:
         root = Path(temporary)
         script = root / ".input.do"
         interpreter = Interp(cwd=temporary, out=out)
+        if written_pdfs is not None:
+            def record_pdf(path, kind):
+                if kind == "pdf":
+                    target = Path(abspath(path))
+                    if target.is_relative_to(root):
+                        target = target.relative_to(root)
+                    written_pdfs.append(target.as_posix())
+
+            interpreter.on_graph_export = record_pdf
+
         code = 0
         graphs = []
         csvs = []
@@ -73,7 +115,8 @@ def _run(dofile_text, files, dirs, *, collect_svg, collect_csv=False):
             script.write_text(dofile_text, encoding="utf-8")
             interpreter.run_file(script)
             if collect_svg:
-                graphs = _exports(root, files, "*.svg")
+                for pattern in figure_patterns:
+                    graphs += _exports(root, files, pattern)
             if collect_csv:
                 csvs = _exports(root, files, "*.[cC][sS][vV]")
         except Unsupported as exc:

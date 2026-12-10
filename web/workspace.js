@@ -6,11 +6,21 @@ const example = get("example");
 const runButton = get("run");
 const stopButton = get("stop");
 const log = get("log");
+const logDownload = get("download-log");
 const logHint = get("log-hint");
 const plots = get("plots");
 const downloads = get("downloads");
+const pdfExportNote = get("pdf-export-note");
+const runAnnouncement = get("run-announcement");
+const startupStage = get("startup-stage");
+const startupElapsed = get("startup-elapsed");
 const synthetic = editor.defaultValue;
 const startupLimitMs = 120_000;
+const startupStages = {
+  runtime: "Step 1 of 3 · Loading the Python runtime",
+  packages: "Step 2 of 3 · Loading NumPy and SciPy",
+  engine: "Step 3 of 3 · Starting the stats engine",
+};
 
 const examples = {
   figure: {
@@ -30,6 +40,8 @@ let loadingExample = false;
 let activeExample = "histogram";
 let selection = 0;
 let timer;
+let startupClock;
+let announcementTimer;
 let outputUrls = [];
 const attachments = new Map();
 let pending = null;
@@ -88,9 +100,12 @@ function markStale() {
   const figures = [...plots.querySelectorAll("figure")];
   for (const figure of figures) {
     const label = figure.querySelector(".previous");
+    const download = figure.querySelector("figcaption a");
+    const note = figure.querySelector(".plot-note");
     label.hidden = !changed.length;
     for (const link of figure.querySelectorAll("a")) {
-      if (changed.length) link.setAttribute("aria-describedby", label.id);
+      const description = [changed.length && label.id, link === download && note?.id].filter(Boolean).join(" ");
+      if (description) link.setAttribute("aria-describedby", description);
       else link.removeAttribute("aria-describedby");
     }
   }
@@ -127,20 +142,38 @@ function refreshRunButton() {
 }
 
 function tell(state, title, detail = "") {
-  get("run-state").dataset.state = state;
+  const runState = get("run-state");
+  runState.dataset.state = state;
+  runState.hidden = !title;
   get("state-title").textContent = title;
   get("state-detail").textContent = detail;
   get("state-previous").hidden = true;
+
+  clearTimeout(announcementTimer);
+  if (state === "running" || !title) runAnnouncement.textContent = "";
+  if (!title) return;
+  const pdfLimit = state === "success" && !pdfExportNote.hidden
+    ? pdfExportNote.querySelector("strong").textContent.trim()
+    : "";
+  const message = [`${title}.`, detail, pdfLimit].filter(Boolean).join(" ");
+  // Let the results and restored button focus reach the reader before the live update.
+  announcementTimer = setTimeout(() => {
+    if (runAnnouncement.textContent !== message) runAnnouncement.textContent = message;
+  }, 150);
 }
 
 function clearOutput() {
   shown = null;
+  pdfExportNote.hidden = true;
   for (const url of outputUrls) URL.revokeObjectURL(url);
   outputUrls = [];
   plots.replaceChildren();
   plots.hidden = true;
   downloads.replaceChildren();
   downloads.hidden = true;
+  logDownload.hidden = true;
+  logDownload.removeAttribute("href");
+  logDownload.removeAttribute("download");
   log.textContent = "";
   log.hidden = true;
   logHint.hidden = true;
@@ -150,6 +183,7 @@ function clearOutput() {
 
 function closeWorker() {
   clearTimeout(timer);
+  clearInterval(startupClock);
   worker?.terminate();
   worker = null;
   ready = false;
@@ -166,7 +200,10 @@ function startupError(message, detail = "Try starting it again.") {
 
 function start() {
   get("retry").hidden = true;
-  tell("loading", "Loading Python and SciPy", "You can edit the do-file while the engine starts.");
+  tell("loading", "");
+  showStartupStage("runtime");
+  startupElapsed.textContent = "0 s elapsed";
+  const startedAt = performance.now();
   let current;
   try {
     current = new Worker("worker.js");
@@ -182,10 +219,26 @@ function start() {
   current.onerror = event => {
     if (current === worker) startupError(event.message);
   };
+  // The page clock stays responsive while the worker downloads or initializes Python.
+  startupClock = setInterval(() => {
+    const seconds = Math.floor((performance.now() - startedAt) / 1000);
+    startupElapsed.textContent = `${seconds} s elapsed`;
+  }, 1000);
   timer = setTimeout(() => {
     startupError("Engine startup exceeded two minutes.",
-      "The engine took more than two minutes to load. Check your connection and try again.");
+      "The engine took more than two minutes to load. Check your connection, then select Retry. Your do-file and attached files stay here; reloading the page clears them.");
+    const retry = get("retry");
+    const state = get("run-state");
+    retry.focus({ preventScroll: true });
+    if (state.getBoundingClientRect().top < 0 || retry.getBoundingClientRect().bottom > innerHeight) {
+      state.scrollIntoView({ block: "center", behavior: "instant" });
+    }
   }, startupLimitMs);
+}
+
+function showStartupStage(stage) {
+  const label = startupStages[stage];
+  if (startupStage.textContent !== label) startupStage.textContent = label;
 }
 
 function updateLogHint() {
@@ -195,8 +248,13 @@ function updateLogHint() {
 }
 
 async function showMessage(message, current) {
+  if (message.type === "startup-stage") {
+    showStartupStage(message.stage);
+    return;
+  }
   if (message.type === "ready") {
     clearTimeout(timer);
+    clearInterval(startupClock);
     ready = true;
     tell("ready", "Ready to run", "Run the example or paste your own do-file.");
     refreshRunButton();
@@ -216,6 +274,7 @@ async function showMessage(message, current) {
       await showPlots(message.graphs, pending);
       if (current !== worker) return;
       showDownloads(message.csvs);
+      pdfExportNote.hidden = message.writtenPdfs.length === 0;
       settle(pending.inputs, "success", "Run complete");
     } else if (status?.[1] === "unsupported") {
       settle(pending.inputs, "unsupported", `This engine doesn’t support ${status[2]} yet`,
@@ -227,6 +286,7 @@ async function showMessage(message, current) {
     }
     log.scrollTop = message.code === 0 ? 0 : log.scrollHeight;
     log.scrollLeft = 0;
+    showLogDownload(message.log, pending.exampleFile);
     get("view-log").hidden = false;
     const timing = get("timing");
     timing.textContent = `${Math.round(message.engineMs)} ms compute`;
@@ -246,15 +306,30 @@ async function showMessage(message, current) {
   performance.mark("run-rendered");
 }
 
+const graphHeader = new TextDecoder();
+
+function exportFormat(bytes) {
+  // The do-file can use as() to write a different format from the filename suffix.
+  const prefix = graphHeader.decode(bytes.subarray(0, 12));
+  if (prefix.startsWith("<svg ")) return { label: "SVG", mime: "image/svg+xml", preview: true };
+  if (bytes[0] === 0x89 && prefix.slice(1).startsWith("PNG\r\n\x1a\n")) {
+    return { label: "PNG", mime: "image/png", preview: true };
+  }
+  if (prefix.startsWith("%!PS-Adobe")) return { label: "EPS", mime: "application/octet-stream", preview: false };
+  return null;
+}
+
 async function showPlots(graphs, run) {
   const images = [];
-  for (const [name, svg] of graphs) {
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  for (const [name, bytes] of graphs) {
+    const format = exportFormat(bytes);
+    if (!format) continue;
+    const url = URL.createObjectURL(new Blob([bytes], { type: format.mime }));
     outputUrls.push(url);
     const figure = document.createElement("figure");
     const caption = document.createElement("figcaption");
     // The text alternative describes the fixed example's output only, so it goes with the completed run's own script.
-    const builtIn = name === "x.svg" && run.inputs.dofile === synthetic;
+    const builtIn = format.label === "SVG" && name === "x.svg" && run.inputs.dofile === synthetic;
     const filename = document.createElement("span");
     filename.textContent = name;
     const previous = document.createElement("span");
@@ -271,15 +346,36 @@ async function showPlots(graphs, run) {
     const download = document.createElement("a");
     download.href = url;
     download.download = name.split("/").at(-1);
-    download.textContent = "Download SVG";
-    download.setAttribute("aria-label", `Download SVG: ${name}`);
+    download.textContent = `Download ${format.label}`;
+    download.setAttribute("aria-label", `Download ${format.label}: ${name}`);
     caption.append(heading, download);
-    const img = document.createElement("img");
-    img.alt = builtIn
-      ? "Frequency histogram of x for the 100 observations in the example. Read the text alternative for every bin and count."
-      : `Graph exported as ${name}.`;
-    img.src = url;
-    figure.append(caption, img);
+    figure.append(caption);
+
+    const suffix = download.download.match(/\.[^.]+$/)?.[0];
+    const expectedSuffix = `.${format.label.toLowerCase()}`;
+    const notes = [];
+    if (suffix && suffix.toLowerCase() !== expectedSuffix) {
+      notes.push(`This ${suffix} file contains ${format.label} data. ` +
+        `If an app can’t open it, change the extension to ${expectedSuffix}.`);
+    }
+    if (!format.preview) notes.push("Open the downloaded file in a PostScript viewer.");
+    if (notes.length) {
+      const note = document.createElement("p");
+      note.className = "plot-note";
+      note.id = `plot-note-${plots.children.length}`;
+      note.textContent = notes.join(" ");
+      figure.append(note);
+    }
+
+    if (format.preview) {
+      const img = document.createElement("img");
+      img.alt = builtIn
+        ? "Frequency histogram of x for the 100 observations in the example. Read the text alternative for every bin and count."
+        : `Graph exported as ${name}.`;
+      img.src = url;
+      figure.append(img);
+      images.push(img.decode());
+    }
     if (builtIn) {
       const links = document.createElement("p");
       links.className = "plot-links";
@@ -298,10 +394,17 @@ async function showPlots(graphs, run) {
       figure.append(links);
     }
     plots.append(figure);
-    images.push(img.decode());
   }
-  plots.hidden = images.length === 0;
+  plots.hidden = plots.childElementCount === 0;
   await Promise.allSettled(images);
+}
+
+function showLogDownload(transcript, filename) {
+  const url = URL.createObjectURL(new Blob([transcript], { type: "text/plain;charset=utf-8" }));
+  outputUrls.push(url);
+  logDownload.href = url;
+  logDownload.download = `${filename?.replace(/\.do$/i, "") || "run"}-log.txt`;
+  logDownload.hidden = false;
 }
 
 function showDownloads(csvs) {
@@ -382,10 +485,11 @@ function renderAttachments() {
 }
 
 function addFiles(files) {
-  let refused = false;
+  const refused = [];
   for (const file of files) {
-    if (!file.name.toLowerCase().endsWith(".dta")) {
-      refused = true;
+    const name = file.name.toLowerCase();
+    if (!name.endsWith(".dta") && !name.endsWith(".csv")) {
+      refused.push(file.name);
     } else {
       attachments.set(file.name, file);
       learnHash(file);
@@ -393,7 +497,15 @@ function addFiles(files) {
   }
   renderAttachments();
   markStale();
-  get("file-message").textContent = refused ? "Choose files with a .dta extension." : "";
+  const message = get("file-message");
+  message.replaceChildren();
+  refused.forEach((name, index) => {
+    const filename = document.createElement("bdi");
+    filename.className = "filename";
+    filename.textContent = name;
+    message.append(index === 0 ? "Couldn’t attach “" : ", “", filename, "”");
+  });
+  if (refused.length) message.append(". Choose files with a .dta or .csv extension.");
 }
 
 async function run() {
@@ -407,7 +519,8 @@ async function run() {
   performance.mark("run-start");
   const current = worker;
   const dofile = editor.value;
-  const authorExample = Boolean(examples[activeExample]);
+  const exampleFile = examples[activeExample]?.file;
+  const authorExample = Boolean(exampleFile);
   const entries = [...attachments];
   try {
     const files = await Promise.all(
@@ -416,6 +529,7 @@ async function run() {
     const hashes = await Promise.all(files.map(([, buffer]) => hashBytes(buffer)));
     if (current === worker) {
       pending = {
+        exampleFile,
         inputs: {
           dofile,
           author: authorExample,
@@ -441,12 +555,14 @@ editor.addEventListener("input", () => {
 });
 runButton.addEventListener("click", run);
 stopButton.addEventListener("click", () => {
+  if (document.activeElement === stopButton) example.focus();
   closeWorker();
   clearOutput();
   start();
   tell("loading", "Run stopped", "The engine is restarting. Your do-file and attached files are still here.");
 });
 get("retry").addEventListener("click", () => {
+  if (document.activeElement === get("retry")) example.focus();
   clearOutput();
   start();
 });

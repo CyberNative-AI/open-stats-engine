@@ -15,7 +15,7 @@ from ose import commands  # noqa: E402,F401
 from ose import missing as M  # noqa: E402
 from ose.dataset import Dataset, Variable  # noqa: E402
 from ose.dta import write_dta, read_dta  # noqa: E402
-from ose.errors import StataError  # noqa: E402
+from ose.errors import StataError, Unsupported  # noqa: E402
 from ose.interp import Interp  # noqa: E402
 
 
@@ -47,6 +47,98 @@ def run_cli(tmp_path, source):
     return run.returncode, transcript.read_text()
 
 
+@pytest.mark.parametrize(("option", "master_only", "using_only"), [
+    ("", False, False),
+    (", unmatched(none)", False, False),
+    (", unmatched(both)", True, True),
+    (", unma(mas)", True, False),
+    (", unm(using)", False, True),
+])
+def test_joinby_pairs_within_composite_keys(tmp_path, option, master_only, using_only):
+    master = Dataset([
+        column("id", "byte", [2, 1, 1, 1]),
+        column("site", "str1", ["a", "a", "a", "b"]),
+        column("shared", "byte", [30, 11, M.SYSMISS, 12]),
+    ])
+    using = Dataset([
+        column("id", "byte", [3, 1, 1]),
+        column("site", "str1", ["a", "a", "a"]),
+        column("shared", "byte", [40, 50, 60]),
+        column("payload", "str1", ["u", "x", "y"]),
+    ])
+    it = session(tmp_path, master, {"right pair.dta": using})
+
+    it.dispatch(f'joinby id site using "right pair"{option}')
+
+    pairs = list(zip(*(values(it, name) for name in ("id", "site", "shared", "payload"))))
+    expected = [(1, "a", shared, payload) for shared in (11, M.SYSMISS) for payload in ("x", "y")]
+    if master_only:
+        expected.extend([(1, "b", 12, ""), (2, "a", 30, "")])
+    if using_only:
+        expected.append((3, "a", 40, "u"))
+    assert sorted(pairs) == sorted(expected)
+    assert values(it, "id") == sorted(row[0] for row in expected)
+    assert it.ds.sortedby == []
+    assert it.transcript.getvalue() == ""
+    if master_only or using_only:
+        assert values(it, "_merge") == [3] * 4 + [1] * (2 * master_only) + [2] * using_only
+    else:
+        assert not it.ds.has("_merge")
+    with pytest.raises(Unsupported, match="row order after joinby"):
+        it.dispatch("generate position = _n")
+
+
+@pytest.mark.parametrize(("option", "counts"), [
+    ("both", {"only in master data": 1, "only in using data": 1, "both in master and using data": 1}),
+    ("master", {"only in master data": 1, "both in master and using data": 1}),
+    ("using", {"only in using data": 1, "both in master and using data": 1}),
+])
+def test_joinby_indicator_tab_uses_a_30_character_rule(tmp_path, option, counts):
+    prior_labels = {1: "Earlier result"}
+    master = Dataset([column("id", "byte", [2, 1])], value_labels={"_merge": prior_labels})
+    using = Dataset([column("id", "byte", [3, 2])])
+    it = session(tmp_path, master, {"right.dta": using})
+
+    it.dispatch(f"joinby id using right, unmatched({option})")
+    it.dispatch("tab _merge")
+    with pytest.raises(Unsupported, match="row order after joinby"):
+        it.dispatch("generate position = _n")
+    it.dispatch("sort id")  # unique keys settle the order (decisions 17)
+    it.dispatch("generate position = _n")
+
+    assert it.ds.value_labels["_merge"] == prior_labels
+    assert values(it, "position") == list(range(1, len(counts) + 1))
+    lines = it.transcript.getvalue().strip("\n").splitlines()
+    assert lines[0].split() == ["_merge", "|", "Freq.", "Percent", "Cum."]
+    assert lines[1] == lines[-2] == "-" * 30 + "+" + "-" * 35
+    assert {row.split("|")[0].strip(): int(row.split("|")[1].split()[0]) for row in lines[2:-2]} == counts
+    assert lines[-1].split() == ["Total", "|", str(sum(counts.values())), "100.00"]
+
+
+def test_joinby_inner_without_matches_keeps_empty_columns(tmp_path):
+    master = Dataset([column("id", "byte", [1])])
+    using = Dataset([column("id", "byte", [2]), column("extra", "byte", [9])])
+    it = session(tmp_path, master, {"right.dta": using})
+
+    it.dispatch("joinby id using right")
+
+    assert it.ds.N == 0
+    assert it.ds.names() == ["id", "extra"]
+    assert it.ds.order_unsettled is None
+
+
+def test_joinby_unwitnessed_widening_refuses_before_changing_data(tmp_path):
+    master = Dataset([column("id", "byte", [1])])
+    using = Dataset([column("id", "long", [300])])
+    it = session(tmp_path, master, {"right.dta": using})
+
+    with pytest.raises(Unsupported, match="joinby with storage widening"):
+        it.dispatch("joinby id using right, unmatched(both)")
+
+    assert it.ds is master
+    assert it.transcript.getvalue() == ""
+
+
 @pytest.mark.parametrize("cardinality", ["1:1", "m:1", "1:m"])
 def test_merge_union_order_and_match_codes(tmp_path, cardinality):
     master_ids = [4, 1, 2] + ([4] if cardinality == "m:1" else [])
@@ -69,6 +161,92 @@ def test_merge_union_order_and_match_codes(tmp_path, cardinality):
     assert it.ds.value_labels[mark.vlabel] == {1: "Master only (1)", 2: "Using only (2)", 3: "Matched (3)"}
     assert "(_merge" not in it.transcript.getvalue()
     assert "(source==1)" in it.transcript.getvalue()
+
+
+@pytest.mark.parametrize("repeated", [False, True])
+def test_legacy_merge_pairs_sorted_single_key_and_tabs_numeric_codes(tmp_path, repeated):
+    master = Dataset([
+        column("id", "byte", [2, 4, 4] if repeated else [2, 4]),
+        column("left", "byte", [20, 41, 40] if repeated else [20, 40]),
+    ], value_labels={"_merge": {1: "Earlier label"}})
+    using = Dataset([column("id", "byte", [1, 4]), column("right", "byte", [10, 100])])
+    if repeated:
+        master.sort(["id"])
+        master.order_unsettled = "an earlier operation left tied rows unsettled"
+    it = session(tmp_path, master, {"right.dta": using})
+
+    it.dispatch("merge id using right")
+
+    expected = [(1, M.SYSMISS, 10, 2), (2, 20, M.SYSMISS, 1), (4, 40, 100, 3)]
+    if repeated:
+        expected.append((4, 41, 100, 3))
+    assert sorted(zip(*(values(it, name) for name in ("id", "left", "right", "_merge")))) == expected
+    assert not it.ds.var("_merge").vlabel
+    assert it.ds.value_labels == master.value_labels
+    assert it.ds.sortedby == []
+    lines = ["(note: you are using old merge syntax; see [D] merge for new syntax)"]
+    if repeated:
+        lines.append("variable id does not uniquely identify observations in the master data")
+    assert it.transcript.getvalue().splitlines() == lines
+
+    it.dispatch("tab _merge")
+    table = it.transcript.getvalue().splitlines()[len(lines) + 1:]
+    assert table[0].split() == ["_merge", "|", "Freq.", "Percent", "Cum."]
+    assert table[1] == table[-2] == "-" * 12 + "+" + "-" * 35
+    assert [row.split()[:3] for row in table[2:-2]] == [
+        ["1", "|", "1"], ["2", "|", "1"], ["3", "|", "2" if repeated else "1"],
+    ]
+    it.dispatch("drop if _merge == 2")
+    assert it.ds.N == len(expected) - 1
+    with pytest.raises(Unsupported, match="_n reads row order"):
+        it.dispatch("generate position = _n")
+    it.dispatch("sort id left")
+    it.dispatch("generate position = _n")
+    assert values(it, "position") == list(range(1, len(expected)))
+
+
+@pytest.mark.parametrize(("master_ids", "using_ids", "arguments", "reason"), [
+    ([1], [2, 2], "id using right", "repeated using keys"),
+    ([1, 1], [2, 2], "id using right", "repeated using keys"),
+    ([1], [1], "id using right, noreport", "legacy merge options"),
+    ([1], [1], "id site using right", "requires one key variable"),
+    ([1], [1], "using right", "legacy merge by observation"),
+])
+def test_legacy_merge_refuses_unwitnessed_forms_before_replacing_data(
+    tmp_path, master_ids, using_ids, arguments, reason,
+):
+    master = Dataset([column("id", "byte", master_ids), column("site", "byte", [1] * len(master_ids))])
+    using = Dataset([column("id", "byte", using_ids), column("site", "byte", [1] * len(using_ids))])
+    it = session(tmp_path, master, {"right.dta": using})
+
+    with pytest.raises(Unsupported, match=reason):
+        it.dispatch("merge " + arguments)
+    assert it.ds is master
+    assert it.transcript.getvalue() == ""
+
+
+@pytest.mark.parametrize("side", ["master", "using"])
+def test_legacy_merge_checks_both_inputs_for_ascending_keys(tmp_path, side):
+    master = Dataset([column("id", "byte", [2, 1] if side == "master" else [1, 2])])
+    using = Dataset([column("id", "byte", [2, 1] if side == "using" else [1, 2])])
+    it = session(tmp_path, master, {"right.dta": using})
+
+    with pytest.raises(StataError, match=f"{side} data not sorted") as error:
+        it.dispatch("merge id using right")
+    assert error.value.rc == 5
+    assert it.ds is master
+    assert it.transcript.getvalue() == ""
+
+
+def test_legacy_merge_refuses_unwitnessed_storage_widening(tmp_path):
+    master = Dataset([column("id", "byte", [1])])
+    using = Dataset([column("id", "long", [300])])
+    it = session(tmp_path, master, {"right.dta": using})
+
+    with pytest.raises(Unsupported, match="legacy merge with storage widening"):
+        it.dispatch("merge id using right")
+    assert it.ds is master
+    assert it.transcript.getvalue() == ""
 
 
 def test_composite_keys_merge_extended_missing_codes_separately(tmp_path):
@@ -278,3 +456,59 @@ def test_combine_unsupported_exit_contract(tmp_path, command, name):
     assert code == 2, out
     assert out.splitlines()[-1] == f"** ose: unsupported: {name}"
     assert ". count" not in out
+
+
+MERGE_TAB_HEAD = ("   Matching result from |\n"
+                  "                  merge |      Freq.     Percent        Cum.\n"
+                  "------------------------+-----------------------------------\n")
+
+
+@pytest.mark.parametrize("drops, rows", [
+    ("", ["        Master only (1) |          2       50.00       50.00",
+          "         Using only (2) |          1       25.00       75.00",
+          "            Matched (3) |          1       25.00      100.00"]),
+    ("drop if _merge == 1\n", ["         Using only (2) |          1       50.00       50.00",
+                               "            Matched (3) |          1       50.00      100.00"]),
+    ("drop if _merge < 3\n", ["            Matched (3) |          1      100.00      100.00"]),
+])
+def test_tab_merge_stub_is_widest_outcome_text(tmp_path, drops, rows):
+    """The merge indicator's table keeps a 23-column stub whatever codes are shown (census counts)."""
+    source = ("set obs 3\ngenerate id = _n\nsave left_part\nclear\nset obs 2\ngenerate id = _n + 2\n"
+              "save right_part\nuse left_part, clear\nmerge 1:1 id using right_part\n" + drops + "tab _merge\n")
+    code, out = run_cli(tmp_path, source)
+    assert code == 0, out
+    table = out.split(". tab _merge\n", 1)[1]
+    assert table.startswith("\n" + MERGE_TAB_HEAD + "\n".join(rows) + "\n"), table
+
+
+def test_tab_user_label_with_unshown_longer_text_still_refuses(tmp_path):
+    """A label table that is not the merge outcome set keeps the shown-versus-defined refusal."""
+    source = ('set obs 2\ngenerate g = _n\nlabel define gl 1 "a" 2 "b" 3 "a much longer text"\n'
+              "label values g gl\ntab g\n")
+    code, out = run_cli(tmp_path, source)
+    assert code == 2, out
+    assert "stub width rule" in out
+
+
+def test_tab_modified_merge_label_is_not_the_outcome_set(tmp_path):
+    """A user edit to the merge label leaves the general rule in charge (here: refuses on the unshown text)."""
+    source = ("set obs 3\ngenerate id = _n\nsave left_part\nclear\nset obs 2\ngenerate id = _n + 2\n"
+              "save right_part\nuse left_part, clear\nmerge 1:1 id using right_part\n"
+              'label define _merge 3 "both", modify\ndrop if _merge == 1\ntab _merge\n')
+    code, out = run_cli(tmp_path, source)
+    assert code == 2, out
+
+
+def test_joinby_passes_an_unsettled_input_order_on(tmp_path):
+    """An open replay joins twice in a row: the second join keeps the mark instead of refusing."""
+    master = Dataset([column("id", "byte", [2, 1, 1]), column("x", "byte", [5, 6, 7])])
+    master.order_unsettled = "earlier step"
+    using = Dataset([column("id", "byte", [1, 2]), column("y", "byte", [8, 9])])
+    it = session(tmp_path, master, {"right.dta": using})
+
+    it.dispatch("joinby id using right")
+
+    assert sorted(zip(values(it, "id"), values(it, "x"), values(it, "y"))) == [(1, 6, 8), (1, 7, 8), (2, 5, 9)]
+    assert it.ds.order_unsettled
+    with pytest.raises(Unsupported, match="row order after joinby"):
+        it.dispatch("generate position = _n")

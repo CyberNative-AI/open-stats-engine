@@ -1,0 +1,34 @@
+{
+ "id": "dv-K60W5D-HorowitzKahnAutomationBiasReplicationFile",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/K60W5D",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/K60W5D",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-24"
+ },
+ "files": [
+  {
+   "path": "reshaped_automationBias_dataComplete_withIndices.csv",
+   "file_id": 10521995,
+   "original": false,
+   "sha256": "3bcdfdf4282efdc18a2e225a91267003d0649be812a3de3457c6d729c8730d84"
+  },
+  {
+   "path": "HorowitzKahnAutomationBiasReplicationFile.do",
+   "file_id": 10521998,
+   "original": false,
+   "sha256": "1fda449ce79e6904513e69c599e88e6916ca55f90b228570a9ed5152a0db6bb0"
+  }
+ ],
+ "dofile": "HorowitzKahnAutomationBiasReplicationFile.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 10521999,
+  "sha256": "d9a77108d99f846df62d191ccb4628f54e017c112f80553f6cfff34af981536b"
+ },
+ "dirs": []
+}

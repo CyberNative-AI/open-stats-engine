@@ -29,27 +29,29 @@
       <section class="input-sheet" aria-labelledby="input-title">
         <div class="panel-head">
           <h2 id="input-title">Do-file</h2>
-          <button id="run" class="run" type="button" disabled>Loading engine…</button>
-          <button id="stop" type="button" hidden>Stop run</button>
         </div>
         <div class="controls">
           <div class="example-control">
             <label for="example">Load an example</label>
             <select id="example">
               <option value="histogram">100 observations</option>
-              <option value="figure">Lake Tai · Figure A1</option>
-              <option value="baseline">Lake Tai · Table 2 (unsupported)</option>
+              <!-- Local replication examples -->
               <option value="own">Blank do-file</option>
             </select>
           </div>
+          <button id="run" class="run" type="button" disabled>Loading engine…</button>
+          <button id="stop" type="button" hidden>Stop run</button>
           <a id="view-log" href="#result-title" hidden>View results ↓</a>
         </div>
-        <p id="startup-note" class="startup-note">The first load can take a minute or more on a slow connection.</p>
+        <div id="startup-note" class="startup-note">
+          <p id="startup-stage" aria-live="polite" aria-atomic="true">Step 1 of 3 · Loading the Python runtime</p>
+          <p id="startup-elapsed">0 s elapsed</p>
+        </div>
         <div class="source" id="source" hidden>
           <p id="source-note"></p>
           <div class="source-links">
             <a href="https://doi.org/10.7910/DVN/HNPXO1" rel="noreferrer">Replication archive</a>
-            <a href="examples/HNPXO1-LICENSE.txt" target="_blank" rel="noopener">Author’s license</a>
+            <!-- Local replication license -->
           </div>
         </div>
         <div class="editor-frame">
@@ -65,9 +67,9 @@ graph export x.svg</textarea>
         </div>
         <div class="files">
           <div id="drop">
-            <input class="visually-hidden" id="dataset" type="file" accept=".dta" multiple>
-            <label for="dataset">Choose .dta files</label>
-            <p>Or drop them here. Use their filenames in your do-file.</p>
+            <input class="visually-hidden" id="dataset" type="file" accept=".dta,.csv" multiple aria-describedby="dataset-help">
+            <label for="dataset">Choose .dta or .csv files</label>
+            <p id="dataset-help">Or drop files here. Use their filenames in your do-file. For CSV, use <code>import delimited "data.csv"</code>.</p>
           </div>
           <ul id="attachments" aria-label="Attached datasets" hidden></ul>
           <p id="file-message" role="status"></p>
@@ -76,22 +78,35 @@ graph export x.svg</textarea>
       <section class="result" aria-labelledby="result-title">
         <div class="panel-head">
           <h2 id="result-title" tabindex="-1">Run log</h2>
+          <a id="download-log" aria-label="Download run log as text" hidden>Download run log</a>
           <span id="timing" class="eyebrow" hidden></span>
         </div>
-        <div id="run-state" class="run-state" role="status" data-state="loading">
-          <p id="state-title">Loading Python and SciPy</p>
-          <p id="state-detail">You can edit the do-file while the engine starts.</p>
+        <div id="run-state" class="run-state" data-state="loading" hidden>
+          <p id="state-title"></p>
+          <p id="state-detail"></p>
           <p id="state-previous" hidden></p>
+          <p id="pdf-export-note" hidden>
+            <strong>PDF graph downloads are unavailable in the browser.</strong>
+            Give the graph a new <code>.svg</code> filename in <code>graph export</code>,
+            remove <code>as(pdf)</code> if present, and run the do-file again.
+          </p>
         </div>
         <button id="retry" type="button" hidden>Retry engine startup</button>
         <ul id="downloads" aria-label="CSV exports" role="list" hidden></ul>
         <p id="log-hint" hidden>Scroll across the log to read all columns.</p>
         <pre id="log" aria-label="Engine transcript" tabindex="0" hidden></pre>
         <div id="plots" aria-label="Exported graphs" hidden></div>
+        <div id="run-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
       </section>
     </div>
     <noscript><p>Turn on JavaScript to start the browser engine.</p></noscript>
   </main>
-  <footer class="frame">Independent project; not affiliated with or endorsed by StataCorp LLC.</footer>
+  <footer class="frame">
+    <p>Independent project; not affiliated with or endorsed by StataCorp LLC.</p>
+    <nav class="footer-links" aria-label="Workspace information">
+      <a href="third-party-notices/README.txt">Licences and notices</a>
+      <a href="https://github.com/CyberNative-AI/open-stats-engine" rel="noreferrer">Project source</a>
+    </nav>
+  </footer>
 </body>
 </html>

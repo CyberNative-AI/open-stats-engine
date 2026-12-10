@@ -89,7 +89,7 @@ pre:focus-visible, h2:focus-visible, input:focus-visible + label {
   min-width: 0;
   padding: 1.2rem clamp(1rem, 2.5vw, 2.25rem) 1.4rem;
 }
-.panel-head { display: flex; align-items: center; gap: .6rem; min-height: 3rem; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; min-height: 3rem; }
 .panel-head h2 { margin-right: auto; }
 .run { background: var(--oa-ground); color: var(--oa-paper); border-color: var(--oa-ground); }
 .run:hover:enabled { background: var(--oa-blue-deep); }
@@ -97,7 +97,6 @@ pre:focus-visible, h2:focus-visible, input:focus-visible + label {
 .controls {
   display: flex;
   align-items: end;
-  justify-content: space-between;
   flex-wrap: wrap;
   gap: .3rem 1rem;
   margin-block: .8rem 1rem;
@@ -113,7 +112,15 @@ select {
   border-radius: var(--wp-radius);
 }
 #view-log, .source-links a { display: inline-flex; align-items: center; min-height: var(--wp-tap); }
-.startup-note { margin: -.35rem 0 1rem; color: var(--wp-muted); }
+#view-log { margin-inline-start: auto; }
+.startup-note {
+  margin: 0 0 1rem;
+  padding-inline-start: .7rem;
+  border-inline-start: 2px solid var(--oa-blue-deep);
+  color: var(--wp-muted);
+}
+#startup-stage { color: var(--wp-ink); font-weight: 600; }
+#startup-elapsed { font-variant-numeric: tabular-nums; }
 .source {
   padding: .75rem 1rem 0;
   margin-bottom: 1rem;
@@ -175,6 +182,8 @@ textarea {
 .filename { overflow-wrap: anywhere; font-family: var(--wp-font-mono); }
 
 .result :focus-visible { outline-color: var(--wp-focus-field); }
+#retry { margin-block-start: .6rem; }
+#retry:focus { outline: 3px solid var(--wp-focus-field); outline-offset: 3px; }
 #result-title { scroll-margin-block-start: .5rem; }
 #timing { color: var(--oa-muted); white-space: nowrap; }
 .run-state { border-top: 1px solid var(--oa-control); margin-top: .8rem; padding: .75rem 0; }
@@ -196,14 +205,24 @@ textarea {
 }
 .run-state:is([data-state="stale"], [data-state="checking"]) :is(#state-title, #state-detail) { color: var(--wp-ink); }
 #state-previous { color: var(--wp-ink); max-width: 51ch; margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--wp-hair); }
+#pdf-export-note {
+  max-width: 51ch;
+  margin-top: .5rem;
+  padding: .45rem .65rem;
+  border-inline-start: 3px solid var(--wp-rust);
+  background: var(--wp-panel);
+  color: var(--wp-ink);
+}
+#pdf-export-note strong { color: var(--wp-rust); }
 .caption-name { min-width: 0; }
 .previous { color: var(--wp-muted); }
 .run-state:is([data-state="unsupported"], [data-state="error"], [data-state="crash"]) #state-title { color: var(--wp-rust); }
 .run-state:is([data-state="unsupported"], [data-state="error"], [data-state="crash"]) #state-detail { color: var(--wp-ink); }
+.run-state[data-state="crash"] #state-detail { margin-block-start: .25rem; }
 #log-hint { color: var(--oa-muted); }
 #downloads { list-style: none; margin: .75rem 0 0; padding: 0; }
 #downloads li + li { margin-top: .4rem; }
-#downloads a {
+#downloads a, #download-log {
   display: block;
   min-height: var(--wp-tap);
   padding: .6875rem .75rem;
@@ -211,7 +230,7 @@ textarea {
   background: var(--oa-ground-2);
   color: var(--oa-blue);
 }
-#downloads a:hover { border-color: var(--oa-blue); }
+#downloads a:hover, #download-log:hover { border-color: var(--oa-blue); }
 #log {
   font-size: .875rem;
   scrollbar-color: var(--oa-control) var(--oa-ground-2);
@@ -244,15 +263,28 @@ textarea {
 }
 #plots figcaption a:focus-visible { outline-color: var(--wp-focus); }
 #plots img { display: block; width: min(100%, 29rem); height: auto; margin: .4rem auto 0; }
+.plot-note { margin: .4rem .1rem 0; color: var(--wp-muted); }
 .plot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; margin-top: .4rem; border-top: 1px solid var(--wp-hair); }
 .plot-links a { display: inline-flex; align-items: center; min-height: var(--wp-tap); }
 .plot-links a:focus-visible { outline-color: var(--wp-focus); }
 .plot-links span { color: var(--wp-muted); font-size: .875rem; }
 footer.frame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem 1.5rem;
   color: var(--wp-muted);
   border-top: 1px solid var(--wp-hair);
   padding-block: 1rem 2rem;
   margin-top: 1.3rem;
+}
+.footer-links { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--wp-tap);
+  min-height: var(--wp-tap);
 }
 
 @media (max-width: 58rem) {

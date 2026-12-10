@@ -165,7 +165,7 @@ def _match(s, i):
 
 
 def parse_options(s):
-    """Parse 'a b(c) d( e f )' into {'a': True, 'b': 'c', 'd': ' e f '}."""
+    """Parse 'a b(c) d ( e f )' into {'a': True, 'b': 'c', 'd': ' e f '}."""
     out = {}
     s = s.strip()
     i = 0
@@ -180,6 +180,8 @@ def parse_options(s):
             raise StataError(f"option {s[i:].split()[0]} not allowed", 198)
         name = m.group(0)
         i += len(name)
+        while i < n and s[i].isspace():
+            i += 1
         if i < n and s[i] == "(":
             j = _match(s, i)
             out[name] = s[i + 1:j]

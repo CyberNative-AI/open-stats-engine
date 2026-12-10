@@ -1,0 +1,42 @@
+{
+ "id": "dv-ILPFS3-US_LP",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/ILPFS3",
+  "version": "2.0",
+  "url": "https://doi.org/10.7910/DVN/ILPFS3",
+  "licence": "CC0 1.0 (Harvard Dataverse licence field)",
+  "licence_note": "",
+  "retrieved": "2026-12-07"
+ },
+ "files": [
+  {
+   "path": "replication_package_2024/Stata/LP Table 2 Figures 6 9/data/aggregateData.dta",
+   "file_id": 8952348,
+   "original": true,
+   "sha256": "b1ecb3399014dcb47e0c5e0aec48453723d17604dff641206b8b984b4b88ed19"
+  },
+  {
+   "path": "replication_package_2024/Stata/LP Table 2 Figures 6 9/data/usdata.csv",
+   "file_id": 8952330,
+   "original": true,
+   "sha256": "12e04bf8f61c4cfa1d10437d4bd3f4c9a32e28ae488f2a10e88a15b5d64e2404"
+  },
+  {
+   "path": "replication_package_2024/Stata/LP Table 2 Figures 6 9/code/US_LP.do",
+   "file_id": 8952337,
+   "original": false,
+   "sha256": "4fb106c0a6e648f5e082b761cc7ca08d5dc6f79bece79c289c9da89c5444a145"
+  }
+ ],
+ "dofile": "replication_package_2024/Stata/LP Table 2 Figures 6 9/code/US_LP.do",
+ "cwd": "replication_package_2024/Stata/LP Table 2 Figures 6 9/code",
+ "expected_log": {
+  "file_id": 8952346,
+  "sha256": "4e5534a1fd2920844b397043cc30c5a2627781410bb1f7b0a11ca1b242be9667"
+ },
+ "dirs": [
+  "../data"
+ ]
+}

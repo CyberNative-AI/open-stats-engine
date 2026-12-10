@@ -1,0 +1,76 @@
+\documentclass[letterpaper,12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{verbatim}
+\usepackage{amsmath}
+\usepackage{supertabular}
+\usepackage{array}
+
+\def\T{{\hbox{\scriptsize{\rm T}}}}
+\def\epsilon{\varepsilon}
+\def\bigoh{\mathcal{O}}
+\def\phi{\varphi}
+\def\st{{\hbox{\scriptsize{\rm st}}}}
+\def\th{{\hbox{\scriptsize{\rm th}}}}
+\def\x{\mathbf{x}}
+
+
+\title{ID: A software package for low-rank approximation
+       of matrices via interpolative decompositions, Version 0.4}
+\author{Per-Gunnar Martinsson, Vladimir Rokhlin,\\
+        Yoel Shkolnisky, and Mark Tygert}
+
+
+\begin{document}
+
+\maketitle
+
+\newpage
+
+{\parindent=0pt
+
+The present document and all of the software
+in the accompanying distribution (which is contained in the directory
+{\tt id\_dist} and its subdirectories, or in the file
+{\tt id\_dist.tar.gz})\, is
+
+\bigskip
+
+Copyright \copyright\ 2014 by P.-G. Martinsson, V. Rokhlin,
+Y. Shkolnisky, and M. Tygert.
+
+\bigskip
+
+All rights reserved.
+
+\bigskip
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+\begin{enumerate}
+\item Redistributions of source code must retain the above copyright
+notice, this list of conditions, and the following disclaimer.
+\item Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions, and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+\item None of the names of the copyright holders may be used to endorse
+or promote products derived from this software without specific prior
+written permission.
+\end{enumerate}
+
+\bigskip
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNERS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+}

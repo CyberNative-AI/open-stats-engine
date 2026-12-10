@@ -11,12 +11,13 @@ import re
 import shutil
 from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 BUILD = WEB / ".build"
 REPLICATION_DATA = WEB / ".replication" / "final.dta"
+REPLICATION_PAGE = REPLICATION_DATA.with_name("index.html")
 RUNTIME = "https://cdn.jsdelivr.net/pyodide/v0.29.4/full/"
 DATAVERSE = "https://dataverse.harvard.edu/api/access/datafile/"
 CASE = ROOT / "tests/cases/open/dv-HNPXO1-15_figure_a1.json"
@@ -76,6 +77,18 @@ def stage_histogram_preview():
     (BUILD / "x-histogram-preview.html").write_text(head + link + body, encoding="utf-8")
 
 
+def prune(runtime_assets):
+    """Leave only this build's files, so no earlier opt-in build stays reachable."""
+    runtime = BUILD / "pyodide"
+    for entry in BUILD.iterdir() if BUILD.is_dir() else ():
+        if entry != runtime:
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+    for entry in runtime.iterdir() if runtime.is_dir() else ():
+        if entry.name not in runtime_assets:
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+    REPLICATION_PAGE.unlink(missing_ok=True)
+
+
 def build(cache, research_examples):
     runtime = BUILD / "pyodide"
     lock = runtime / "pyodide-lock.json"
@@ -85,36 +98,74 @@ def build(cache, research_examples):
     for name in ("numpy", "scipy"):
         item = packages[name]
         runtime_assets[item["file_name"]] = item["sha256"]
+    prune(runtime_assets)
 
-    case = json.loads(CASE.read_text())
-    data, figure = case["files"]
-    samples = BUILD / "examples"
     with ThreadPoolExecutor(max_workers=5) as pool:
         jobs = [
             pool.submit(stage, RUNTIME + name, runtime / name, sha256)
             for name, sha256 in runtime_assets.items()
         ]
-        jobs += [
-            pool.submit(stage, DATAVERSE + str(figure["file_id"]), samples / "figure-a1.do",
-                        figure["sha256"], local=cache / str(figure["file_id"])),
-            pool.submit(stage, DATAVERSE + "14443936", samples / "table-2.do",
-                        "7212c894695c03b47695feb75bb9be673861df4eba98c3ed393168516d715ce7"),
-            pool.submit(stage, DATAVERSE + "14443860", samples / "HNPXO1-LICENSE.txt",
-                        "046b5fe473e9861b8ebb8ba49c582a298484a5a76be421ba3e7234d61ea0780a"),
-        ]
         if research_examples:
+            case = json.loads(CASE.read_text())
+            data, figure = case["files"]
+            samples = BUILD / "examples"
             file_id = str(data["file_id"])
-            jobs.append(pool.submit(
-                stage, DATAVERSE + file_id + "?format=original", REPLICATION_DATA,
-                data["sha256"], local=cache / f"{file_id}.orig",
-            ))
+            jobs += [
+                pool.submit(stage, DATAVERSE + str(figure["file_id"]), samples / "figure-a1.do",
+                            figure["sha256"], local=cache / str(figure["file_id"])),
+                pool.submit(stage, DATAVERSE + "14443936", samples / "table-2.do",
+                            "7212c894695c03b47695feb75bb9be673861df4eba98c3ed393168516d715ce7"),
+                pool.submit(stage, DATAVERSE + "14443860", samples / "HNPXO1-LICENSE.txt",
+                            "046b5fe473e9861b8ebb8ba49c582a298484a5a76be421ba3e7234d61ea0780a"),
+                pool.submit(stage, DATAVERSE + file_id + "?format=original", REPLICATION_DATA,
+                            data["sha256"], local=cache / f"{file_id}.orig"),
+            ]
         for job in jobs:
             job.result()
-    (samples / "workspace.json").write_text(
-        json.dumps({"path": data["path"], "dirs": case["dirs"]}), encoding="utf-8",
-    )
+    if research_examples:
+        (samples / "workspace.json").write_text(
+            json.dumps({"path": data["path"], "dirs": case["dirs"]}), encoding="utf-8",
+        )
+        stage_replication_page()
 
     stage_workspace()
+
+
+REPLICATION_MARKERS = {
+    "<!-- Local replication examples -->": (
+        '<option value="figure">Lake Tai · Figure A1</option>\n'
+        '              <option value="baseline">Lake Tai · Table 2 (unsupported)</option>'
+    ),
+    "<!-- Local replication license -->": (
+        '<a href="examples/HNPXO1-LICENSE.txt" target="_blank" rel="noopener">'
+        "Author’s license</a>"
+    ),
+}
+
+
+def replication_page(source):
+    """The default page with the author examples and licence link added."""
+    for marker, markup in REPLICATION_MARKERS.items():
+        if marker not in source:
+            raise ValueError(f"web/index.html has no {marker} marker")
+        source = source.replace(marker, markup)
+    return source
+
+
+def stage_replication_page():
+    source = (WEB / "index.html").read_text(encoding="utf-8")
+    REPLICATION_PAGE.write_text(replication_page(source), encoding="utf-8")
+
+
+def stage_notices():
+    """Ship the licence notices with the files they cover.
+
+    This runs inside build(), after prune(), so each build restages them; copying them
+    afterwards would be lost at the next build. Our own licence and notice go beside the page.
+    """
+    shutil.copytree(WEB / "notices", BUILD / "third-party-notices", dirs_exist_ok=True)
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copyfile(ROOT / name, BUILD / f"{name}.txt")
 
 
 def stage_workspace():
@@ -122,9 +173,15 @@ def stage_workspace():
         shutil.copyfile(WEB / name, BUILD / name)
     shutil.copytree(WEB / "atlas", BUILD / "atlas", dirs_exist_ok=True)
     stage_histogram_preview()
+    stage_notices()
+    # Fixed entry times and modes, so ose.zip does not change with checkout times (the
+    # inventory's SHA-256 for it can then be re-derived from the source).
     with ZipFile(BUILD / "ose.zip", "w", compression=ZIP_DEFLATED) as archive:
         for path in sorted((ROOT / "engine/ose").rglob("*.py")):
-            archive.write(path, path.relative_to(ROOT / "engine"))
+            entry = ZipInfo(path.relative_to(ROOT / "engine").as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
+            entry.compress_type = ZIP_DEFLATED
+            entry.external_attr = 0o644 << 16
+            archive.writestr(entry, path.read_bytes())
 
 
 if __name__ == "__main__":

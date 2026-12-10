@@ -1,0 +1,106 @@
+{
+ "id": "dv-G1UYL0-evaluation_A1",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/G1UYL0",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/G1UYL0",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "evaluation_A1.do",
+   "file_id": 4641896,
+   "original": false,
+   "sha256": "9907ea427393e1f377e287102613f94a1aefb9af32187fe2099813eb1e889f09"
+  },
+  {
+   "path": "data/tvacounties.txt",
+   "file_id": 4641897,
+   "original": false,
+   "sha256": "96d995d3cea7b3a4e0d26bf35f763b3cc6f349f73c5b6811d882c069f377d357"
+  },
+  {
+   "path": "data/state_level_data.dta",
+   "file_id": 4641926,
+   "original": true,
+   "sha256": "256b5ecbb8e3e0978833f8e8d7382981beca4b73962af0dc2116f98b421ce8c5"
+  },
+  {
+   "path": "data/tva1.dta",
+   "file_id": 4641907,
+   "original": false,
+   "sha256": "144a6366591e8fa3edca57b00f177531a0ce0852de01b2c883869ce5bee565c3"
+  },
+  {
+   "path": "data/tva_update.dta",
+   "file_id": 4641902,
+   "original": false,
+   "sha256": "b898a596e7525b8bfcf2e804efdf070c82361d252e3996ffbbbc2997a801dd4e"
+  },
+  {
+   "path": "data/fishback.dta",
+   "file_id": 4641906,
+   "original": true,
+   "sha256": "a6eaf76fa2adf8486f253022c72f1d59132f995cfa67adac5ef3791ebf8e0c19"
+  },
+  {
+   "path": "data/data.dta",
+   "file_id": 4641916,
+   "original": true,
+   "sha256": "28bcb205d66d3ffdca51c40cd61ad33dbe4fedcf112defd2b36887272d0cc4a9"
+  },
+  {
+   "path": "data/donut.dta",
+   "file_id": 4641909,
+   "original": true,
+   "sha256": "b7beb4d3a54de43444ffefbb5e724e7593743c785af03ffa25d05488ab67ef00"
+  },
+  {
+   "path": "data/donut2.dta",
+   "file_id": 4641922,
+   "original": true,
+   "sha256": "b7dff1b41ce2f0050f9ec2b47a71217b0fb53c36a1e4a5c102825212b2387f9d"
+  },
+  {
+   "path": "data/enrico_jobs.dta",
+   "file_id": 4641920,
+   "original": true,
+   "sha256": "d1ad70a98eb604635b41ec8823930732a970adc33745bcc499124fbbb1ef390f"
+  },
+  {
+   "path": "data/housingvals.dta",
+   "file_id": 4641924,
+   "original": true,
+   "sha256": "091007c1a9b10f3aa7a72f8d5635474fcf77c2e2feb7d11566ac5543cf00933a"
+  },
+  {
+   "path": "data/county62_1.dta",
+   "file_id": 4641925,
+   "original": true,
+   "sha256": "d534880913aa41f61f9074ec0b51053d43172ea4e51f749087f55e62c235aefa"
+  },
+  {
+   "path": "data/JUL_MEAN_IDW200_365_1968_2002.dta",
+   "file_id": 4641919,
+   "original": true,
+   "sha256": "ce40a9a0d81a7e2772ac54e12eccc813c22a22cb468df294fd3378d4f64d6aa6"
+  },
+  {
+   "path": "data/JAN_MEAN_IDW200_365_1968_2002.dta",
+   "file_id": 4641913,
+   "original": true,
+   "sha256": "8a043a27571c304d81f7e86fc370c43610bb04c681fa44a0eed8870742d6e7be"
+  }
+ ],
+ "dofile": "evaluation_A1.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 4641927,
+  "sha256": "323e81a98cae886a0ef1e14268958b81401bc89536fcd3aef12f5a68e01d3fb6"
+ },
+ "dirs": []
+}

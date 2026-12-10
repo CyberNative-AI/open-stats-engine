@@ -1,0 +1,35 @@
+{
+ "id": "dv-HWMZII-with-friends-like-these",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/HWMZII",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/HWMZII",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "retrieved": "2026-11-25",
+  "licence_note": "The published script assumes the accompanying dataset is already loaded."
+ },
+ "files": [
+  {
+   "path": "with-friends-like-these.dta",
+   "original": true,
+   "file_id": 6311796,
+   "sha256": "57995de7253bb83a0a157b2364b60458f6c34c11459e82cafbc5508c9c6bf20e"
+  },
+  {
+   "path": "with-friends-like-these.do",
+   "original": false,
+   "file_id": 6311802,
+   "sha256": "0eae3e09177f5c820620416e272444431ac15db4fc84175c865d6c483ea2e398"
+  }
+ ],
+ "dofile": "with-friends-like-these.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 6311801,
+  "sha256": "ff7c9c0196124b98fa5e0b1dabdcb6a5704a7c9618f33f8952acb6b80afeaa3c"
+ },
+ "dirs": [],
+ "initial_dataset": "with-friends-like-these.dta"
+}

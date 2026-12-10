@@ -12,6 +12,12 @@
    "sha256": "64027b83636c559803c395553bf5d97f9d6d8ca80292a4435bf41fd89457fe25"
   },
   {
+   "target": "output/tables/table5_alternative_standard_errors.csv",
+   "file_id": 14443855,
+   "sha256": "a5de67384ebba31f125044fa4da903d8fd8e9092945eb17eba1bfc9431283cf6",
+   "retrieved": "2026-11-27"
+  },
+  {
    "target": "output/tables/table6_alternative_outcomes.csv",
    "file_id": 14443962,
    "sha256": "9f22ded5866b96b44f29ccc0928b968d24dd11381776c9b35508804ffd96ba37"

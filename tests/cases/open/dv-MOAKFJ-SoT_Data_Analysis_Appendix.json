@@ -1,0 +1,34 @@
+{
+ "id": "dv-MOAKFJ-SoT_Data_Analysis_Appendix",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/MOAKFJ",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/MOAKFJ",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-24"
+ },
+ "files": [
+  {
+   "path": "Replication/SoT_LEAD.csv",
+   "file_id": 6704515,
+   "original": false,
+   "sha256": "5cf222f994141b3a93b82a2f461edaf36a69aa0275f6bbc58dbcbbecd7bdd5a1"
+  },
+  {
+   "path": "Replication/SoT_Data_Analysis_Appendix.do",
+   "file_id": 6704512,
+   "original": false,
+   "sha256": "c4d92ec071dcdf40f0ce022a3957c5a778c535809b8855faa1784de77d6df6f3"
+  }
+ ],
+ "dofile": "Replication/SoT_Data_Analysis_Appendix.do",
+ "cwd": "Replication",
+ "expected_log": {
+  "file_id": 6704519,
+  "sha256": "544fc7cef4eb3fd60bbf1442ad732705a14a4595b7fdf7c4f0f2a4a08b94be29"
+ },
+ "dirs": []
+}

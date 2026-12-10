@@ -1,0 +1,40 @@
+{
+  "id": "dv-MBPNVO-APST_replication-tables",
+  "set": "open",
+  "source": {
+    "archive": "Harvard Dataverse",
+    "doi": "doi:10.7910/DVN/MBPNVO",
+    "version": "1.0",
+    "url": "https://doi.org/10.7910/DVN/MBPNVO",
+    "licence": "CC0 1.0",
+    "licence_note": "",
+    "retrieved": "2026-11-27"
+  },
+  "files": [
+    {
+      "path": "APST_AMC.dta",
+      "file_id": 7067230,
+      "original": true,
+      "sha256": "62e29bf6f977d537d3f0239d67b2c5e6e1b6098fddc79538744cedf242e0fc7a"
+    },
+    {
+      "path": "APST_micro.dta",
+      "file_id": 7067235,
+      "original": true,
+      "sha256": "ffcc132639049b4404d58d1c6cb039f98dd8f7c3795a038d5ff7d500c6cf17a8"
+    },
+    {
+      "path": "APST_replication-tables.do",
+      "file_id": 7067229,
+      "original": false,
+      "sha256": "ab0171b69dd47757d4bbe1118ad8da97c30c10ca43b6a58572d8785dc19fd97c"
+    }
+  ],
+  "dofile": "APST_replication-tables.do",
+  "cwd": ".",
+  "expected_log": {
+    "file_id": 7067232,
+    "sha256": "1f9e76268ab4633a370f0bbbd66432fbaa12a422245d4908a73d9b5679443b4c"
+  },
+  "dirs": ["Tables"]
+}

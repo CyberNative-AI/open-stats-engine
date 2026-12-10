@@ -1,0 +1,34 @@
+{
+ "id": "dv-G1UYL0-evaluation",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/G1UYL0",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/G1UYL0",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "build.dta",
+   "file_id": 4641914,
+   "original": false,
+   "sha256": "c340a54ec612b7d840573867fe864aee030614c7596a102d8aebb285dbbebc1d"
+  },
+  {
+   "path": "evaluation.do",
+   "file_id": 4641895,
+   "original": false,
+   "sha256": "b0d9dcc4f8aab7b519b0566ffc82cf0d8810fc0b6525ea20ee8c5e37b3158220"
+  }
+ ],
+ "dofile": "evaluation.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 4641917,
+  "sha256": "16e1650c9db97ae3205c4ffb576c1d7f728d62fb623bc1176120ab2a2606bf6f"
+ },
+ "dirs": []
+}

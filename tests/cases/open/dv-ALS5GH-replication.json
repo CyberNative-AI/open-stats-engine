@@ -1,0 +1,35 @@
+{
+ "id": "dv-ALS5GH-replication",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/ALS5GH",
+  "version": "2.0",
+  "url": "https://doi.org/10.7910/DVN/ALS5GH",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-24"
+ },
+ "files": [
+  {
+   "path": "data/election-raw.csv",
+   "file_id": 6881039,
+   "original": true,
+   "sha256": "11b66ed2e145b4f86d8ac3b9a60425caa897ff60ca608a646fd33f829e7e3ab6",
+   "note": "The package lists this file at its top level (election-raw.tab, original election-raw.csv). replication.do line 38 reads data/election-raw.csv, while the package README says to keep it next to the do-file; the case places it where the do-file reads it. Neither author file is edited."
+  },
+  {
+   "path": "replication.do",
+   "file_id": 7077722,
+   "original": false,
+   "sha256": "680a69c8b20868fc0d1c5bc35d694a1668c03ac2d5d1c848bb00560170c3e1eb"
+  }
+ ],
+ "dofile": "replication.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 7077724,
+  "sha256": "567aa851960bbb68ca005f25b3382df32b72d231d6ee1fa482dfd083189e676d"
+ },
+ "dirs": []
+}

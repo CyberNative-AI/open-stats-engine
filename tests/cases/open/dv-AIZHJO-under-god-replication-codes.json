@@ -1,0 +1,35 @@
+{
+ "id": "dv-AIZHJO-under-god-replication-codes",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/AIZHJO",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/AIZHJO",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "licence_note": "The do-file does not load its data: the harness opens the package's Stata dataset first (initial_dataset).",
+  "retrieved": "2026-11-25"
+ },
+ "files": [
+  {
+   "path": "under-god-1990-2015.dta",
+   "file_id": 6477806,
+   "original": true,
+   "sha256": "a38d93f8967e5da3645ac3859e36f8307e9fd1e714dd76ee307afdd4a4403397"
+  },
+  {
+   "path": "under-god-replication-codes.do",
+   "file_id": 6477797,
+   "original": false,
+   "sha256": "c8ad53a011bf9e393a168157a3dcb340f09583cf07c2a18d3c4643f68991bcf6"
+  }
+ ],
+ "initial_dataset": "under-god-1990-2015.dta",
+ "dofile": "under-god-replication-codes.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 6477795,
+  "sha256": "d141fa12eac1040ca44731fe981eb7d79cf99acc9af8841e2fe3459cdfc956a9"
+ },
+ "dirs": []
+}

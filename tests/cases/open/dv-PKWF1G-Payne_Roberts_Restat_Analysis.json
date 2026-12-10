@@ -1,0 +1,40 @@
+{
+ "id": "dv-PKWF1G-Payne_Roberts_Restat_Analysis",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/PKWF1G",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/PKWF1G",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "payne_roberts_table1.dta",
+   "file_id": 1579558,
+   "original": true,
+   "sha256": "db6d0bcaf6a389f07aaec4c081589f9ac1279168b59fcf070a1d8103f42dd1b7"
+  },
+  {
+   "path": "payne_roberts_table23.dta",
+   "file_id": 1579557,
+   "original": true,
+   "sha256": "d706ba801b9965297801ff4e5065ab8a5501cfedf80cbe296d1948139a770fae"
+  },
+  {
+   "path": "Payne_Roberts_Restat_Analysis.do",
+   "file_id": 1579553,
+   "original": false,
+   "sha256": "8238dc0fd238e82d1a3513e96da9f25fc469fe3c1dfc10293d66bfc99a14e779"
+  }
+ ],
+ "dofile": "Payne_Roberts_Restat_Analysis.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 1579554,
+  "sha256": "50e9d5803036cf8fc77520ce846cf6a5a24c88ebbc163625bbcf17e937c935d3"
+ },
+ "dirs": []
+}

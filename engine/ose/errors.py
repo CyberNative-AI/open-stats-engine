@@ -1,3 +1,13 @@
+import errno
+
+
+STORAGE_FAILURE_MESSAGES = {
+    code: f"ose: engine storage failure ({name})"
+    for code, name in errno.errorcode.items()
+    if name in {"ENOSPC", "EDQUOT"}
+}
+
+
 class StataError(Exception):
     """A user-facing error with a return code, printed as the language does."""
 
@@ -22,3 +32,11 @@ class ControlFlow(Exception):
 
 class ExitDo(ControlFlow):
     """`exit` inside a do-file."""
+
+
+class LoopExit(ControlFlow):
+    """`continue` (next pass) or `continue, break` (leave) for the innermost loop."""
+
+    def __init__(self, leave):
+        super().__init__()
+        self.leave = leave

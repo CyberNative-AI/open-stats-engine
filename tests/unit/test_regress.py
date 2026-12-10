@@ -5,8 +5,10 @@ observation at a time (no shared code with engine/ose/commands/regress.py). The 
 printed digit are also checked on the authors' real data by the open case dv-3EDO2Y (173 tables).
 """
 import io
+import math
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,10 +18,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "engine")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "harness"))
 
 from ose import commands  # noqa: E402,F401
+from ose.__main__ import main  # noqa: E402
 from ose.dataset import Dataset, Variable  # noqa: E402
 from ose.dta import write_dta  # noqa: E402
-from ose.errors import Unsupported  # noqa: E402
+from ose.errors import StataError, Unsupported  # noqa: E402
 from ose.interp import Interp  # noqa: E402
+from ose.missing import SYSMISS  # noqa: E402
 
 
 def data(n=300, seed=7, names=("y", "x1", "x2", "g")):
@@ -41,7 +45,7 @@ def run(src, tmp_path, linesize=None):
     out = io.StringIO()
     it = Interp(cwd=str(tmp_path), out=out)
     if linesize:
-        it.settings["linesize"] = str(linesize)
+        it.set_width(linesize - 1)
     it.run_file(str(p))
     return it, out.getvalue()
 
@@ -55,6 +59,38 @@ def hc1(y, X):
         meat += e[i] ** 2 * np.outer(X[i], X[i])
     bread = np.linalg.inv(X.T @ X)
     return b, bread @ meat @ bread * N / (N - k), e
+
+
+def test_stored_clustered_regress_keeps_sample_references(tmp_path):
+    it, _ = run("""\
+set obs 90
+generate g = ceil(_n/3)
+generate a = mod(_n-1,3)+1
+generate tier = mod(floor((_n-1)/3),3)
+generate y = mod(_n*37,101)/100 + .2*(a==3) + .1*(tier==2)
+regress y i.a i.tier, cluster(g)
+estimates store all_levels
+regress y i.a i.tier if a!=2 & tier!=0, cluster(g)
+estimates store restricted
+replace a = a + 10
+replace tier = tier + 10
+""", tmp_path)
+
+    all_levels = it.estimates["all_levels"]
+    restricted = it.estimates["restricted"]
+    assert all_levels["_factor_references"] == ((0, "1.a"), (3, "0.tier"))
+    assert restricted["_factor_references"] == ((0, "1.a"), (2, "1.tier"))
+    assert all_levels["_colnames"] == ["2.a", "3.a", "1.tier", "2.tier", "_cons"]
+    assert restricted["_colnames"] == ["3.a", "2.tier", "_cons"]
+    assert restricted["V"].shape == (3, 3)
+    assert it.coef_value("_b", "3.a") == restricted["_b"][0]
+    for name in ("1.tier", "2.a", "0.tier"):
+        with pytest.raises(StataError) as error:
+            it.coef_value("_b", name)
+        assert error.value.rc == 111
+
+    it.exec_line("regress y a")
+    assert "_factor_references" not in it.e
 
 
 def test_regress_robust_numbers_match_independent_hc1(tmp_path):
@@ -78,6 +114,121 @@ def test_regress_robust_numbers_match_independent_hc1(tmp_path):
     assert any(ln.startswith("          x1 |") for ln in lines)          # 12-wide name column
     assert "           g |" in lines and "          2  |" in lines[lines.index("           g |") + 1]
     assert lines[lines.index("           g |") + 3] == " " * 13 + "|"   # separator closes the factor group
+
+
+
+@pytest.mark.parametrize("option", ["vce(robust)", "vce(cluster c)"])
+def test_regress_singular_robust_covariance_prints_missing_f(tmp_path, option):
+    """A regressor that is nonzero on one row fits that row exactly, so its score column is zero.
+
+    The covariance has rank k - 1: the header prints F(rank - 1, df_r) and Prob > F as missing (EX9SDT log
+    l.3936 for robust), and e(F) is missing. The coefficient table is the ordinary sandwich."""
+    d = data(n=120, seed=11)
+    lone = np.zeros(120)
+    lone[17] = 1.0
+    d["lone"] = lone
+    d["c"] = (np.arange(120) % 30 + 1).astype(float)
+    write(tmp_path, d)
+    it, out = run(f"use d, clear\nreg y x1 x2 lone, {option}\n", tmp_path)
+    X = np.column_stack([d["x1"], d["x2"], lone, np.ones(120)])
+    b, V, e = hc1(d["y"], X)
+    assert abs(e[17]) < 1e-12
+    assert np.linalg.matrix_rank(V / np.sqrt(np.outer(np.diag(V), np.diag(V)))) == 3
+    np.testing.assert_allclose(it.e["_b"], b, rtol=1e-9)
+    assert it.e["F"] == SYSMISS and it.e["df_m"] == 2.0 and it.e["rank"] == 3.0
+    df_r = 116 if option == "vce(robust)" else 29
+    lines = out.splitlines()
+    assert " " * 48 + f"{f'F(2, {df_r})':18}=          ." in lines
+    assert "                                                Prob > F          =          ." in lines
+
+
+@pytest.mark.parametrize("fixed", [0, 1])
+def test_robust_regress_omits_binary_constant_in_selected_sample(tmp_path, fixed):
+    x = np.arange(1.0, 25.0)
+    z = x % 4
+    y = 3 * x + 2 * z + (x % 5) * 0.6
+    group = (x <= 12).astype(float)
+    d = {"y": y, "x": x, "fixed": np.where(group, fixed, 1 - fixed), "z": z, "group": group}
+    write(tmp_path, d)
+    it, out = run("use d, clear\nreg y x fixed z if group == 1, robust\n", tmp_path)
+
+    sample = group == 1
+    X = np.column_stack([x[sample], z[sample], np.ones(sample.sum())])
+    b, V, _ = hc1(y[sample], X)
+    kept = [0, 2, 3]
+    assert it.e["_colnames"] == ["x", "fixed", "z", "_cons"]
+    np.testing.assert_array_equal(it.e["_sample"], sample)
+    np.testing.assert_allclose(it.e["_b"][kept], b, rtol=1e-10)
+    np.testing.assert_allclose(it.e["V"][np.ix_(kept, kept)], V, rtol=1e-9)
+    assert it.e["_b"][1] == 0
+    assert not it.e["V"][1].any() and not it.e["V"][:, 1].any()
+    assert it.e["_cols"][1].omitted
+    assert it.e["df_m"] == 2 and it.e["df_r"] == 9
+    assert it.e["F"] == pytest.approx(b[:-1] @ np.linalg.solve(V[:-1, :-1], b[:-1]) / 2)
+    lines = out.splitlines()
+    note = lines.index("note: fixed omitted because of collinearity.")
+    assert lines[note + 2].startswith("Linear regression")
+    omitted = lines.index("       fixed |          0  (omitted)")
+    assert lines[omitted - 1].split("|")[0].strip() == "x"
+    assert lines[omitted + 1].split("|")[0].strip() == "z"
+    assert lines[omitted + 2].split("|")[0].strip() == "_cons"
+
+
+@pytest.mark.parametrize("fixed, option, extra", [
+    (1, ", robust", " duplicate"),
+    (0, ", robust", " duplicate"),
+    (2, ", robust", ""),
+    (1, "", ""),
+    (1, ", cluster(g)", ""),
+    (1, " [pweight=weight], robust", ""),
+])
+def test_regress_refuses_other_collinear_designs(tmp_path, fixed, option, extra):
+    d = data(n=30)
+    d.update(fixed=np.full(30, fixed, dtype=float), duplicate=2 * d["x1"], weight=np.ones(30))
+    write(tmp_path, d)
+    with pytest.raises(Unsupported, match="regress with collinear regressors"):
+        run(f"use d, clear\nreg y x1 fixed{extra}{option}\n", tmp_path)
+
+
+def test_robust_regress_with_constant_predictor_refuses_noconstant(tmp_path):
+    d = data(n=30)
+    d["fixed"] = np.ones(30)
+    write(tmp_path, d)
+    with pytest.raises(Unsupported, match="noconstant with weights or a vce option"):
+        run("use d, clear\nreg y x1 fixed, robust noconstant\n", tmp_path)
+
+
+def test_robust_regress_with_no_retained_slope_refuses(tmp_path):
+    d = data(n=30)
+    d["fixed"] = np.ones(30)
+    write(tmp_path, d)
+    with pytest.raises(Unsupported, match="regress with no retained regressors"):
+        run("use d, clear\nreg y fixed, robust\n", tmp_path)
+
+
+def test_regress_robust_full_rank_keeps_the_f_statistic(tmp_path):
+    write(tmp_path, data(n=120, seed=11))
+    it, out = run("use d, clear\nreg y x1 x2, robust\n", tmp_path)
+    assert it.e["F"] != SYSMISS and it.e["df_m"] == 2.0 and "rank" not in it.e
+
+@pytest.mark.parametrize('option', ['', ', robust', ', vce(cluster g)'])
+def test_regress_ll_uses_the_unweighted_estimation_sample(tmp_path, option):
+    d = data()
+    d["y"][12] = SYSMISS
+    d["x1"][17] = SYSMISS
+    write(tmp_path, d)
+    it, _ = run(f"use d, clear\nreg y x1 x2 if x2 == 0 | g == 1{option}\n", tmp_path)
+    sample = ((d["x2"] == 0) | (d["g"] == 1)) & (d["y"] < SYSMISS) & (d["x1"] < SYSMISS)
+    y = d["y"][sample]
+    X = np.column_stack((d["x1"][sample], d["x2"][sample], np.ones(len(y))))
+    residual = y - X @ np.linalg.lstsq(X, y, rcond=None)[0]
+    sigma = np.sqrt(np.mean(residual ** 2))
+    expected = np.sum(SS.norm.logpdf(residual, scale=sigma))
+    assert math.isclose(it.e["ll"], expected, rel_tol=1e-10)
+    # Constant-only fit: residuals about the mean, variance at its maximum likelihood estimate.
+    centred = y - y.mean()
+    expected_0 = np.sum(SS.norm.logpdf(centred, scale=np.sqrt(np.mean(centred ** 2))))
+    assert math.isclose(it.e["ll_0"], expected_0, rel_tol=1e-10)
 
 
 def test_testparm_wald_f_and_layout(tmp_path):
@@ -152,7 +303,12 @@ def test_echo_wraps_at_linesize_minus_one(tmp_path):
 
 def test_rules_3_tempfile_and_wording(tmp_path):
     import logmatch as L
-    assert L.MATCH_RULES_VERSION == "2026-11-24.14.7"
+    assert L.MATCH_RULES_VERSION == "2026-11-24.46+45+42"
+    # The label must follow the text: a rules merge that bumps one but not the other fails here.
+    import re
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[2] / "docs" / "matching-rules.md").read_text()
+    assert re.search(r"Current version: \*\*([^*]+)\*\*", text).group(1) == L.MATCH_RULES_VERSION
     # The wording table is shared data (harness/wording-table.tsv or OSE_WORDING_TABLE); this uses the merge entry.
     exp, act = "    not matched                             0", "    Not matched                             0"
     assert L.line_cmp(exp, act)[0]                  # headline: wording table
@@ -236,6 +392,39 @@ def test_lincom_is_cb_with_cluster_df(tmp_path):
     assert any(ln.startswith("         (1) |") for ln in lines)
 
 
+
+def test_lincom_groups_in_parentheses_show_terms_in_eb_order(tmp_path):
+    # YVFD9A Covidrisk_appendix form `lincom (a + aXk) - (b + bXk)`; names and data are ours.
+    d = clustered()
+    d["x3"] = d["x1"] * d["x2"]
+    write(tmp_path, d)
+    it, out = run("use d, clear\nreg y x1 x2 x3, cl(cl)\nlincom (x2 + x3) - (x1)\n", tmp_path)
+    X = np.column_stack([d["x1"], d["x2"], d["x3"], np.ones(len(d["y"]))])
+    b, V, G = cluster_sandwich(d["y"], X, d["cl"])
+    c = np.array([-1.0, 1.0, 1.0, 0.0])
+    assert abs(it.r["estimate"] - c @ b) < 1e-10
+    assert abs(it.r["se"] - np.sqrt(c @ V @ c)) < 1e-10
+    assert " ( 1)  - x1 + x2 + x3 = 0" in out.splitlines()          # e(b) order, first term negative
+
+
+@pytest.mark.parametrize("expr,want", [
+    ("x2 - x1", " ( 1)  - x1 + x2 = 0"),
+    ("-(x1 - x2)", " ( 1)  - x1 + x2 = 0"),
+    ("(x1 + x2) - (x2 - x1) - x1", " ( 1)  x1 = 0"),                   # x2 cancels; x1 nets +1
+])
+def test_lincom_sign_algebra(tmp_path, expr, want):
+    write(tmp_path, clustered())
+    _, out = run(f"use d, clear\nreg y x1 x2, cl(cl)\nlincom {expr}\n", tmp_path)
+    assert want in out.splitlines()
+
+
+@pytest.mark.parametrize("expr", ["x1 + x1", "x1 - x1", "(x1 + x2", "x1 + )", "2*x1", "x1 x2", "()", "x1 -"])
+def test_lincom_refuses_what_no_log_shows(tmp_path, expr):
+    write(tmp_path, clustered())
+    with pytest.raises(Unsupported):
+        run(f"use d, clear\nreg y x1 x2, cl(cl)\nlincom {expr}\n", tmp_path)
+
+
 def labelled(n=600, seed=5):
     rng = np.random.default_rng(seed)
     a = rng.integers(1, 4, size=n).astype(float)
@@ -252,7 +441,7 @@ def test_value_labels_cap_the_column_and_interactions_take_two_lines(tmp_path):
     # As in 9N6PBH at linesize 90: a 23-character value label caps the column at 90-67 = 23 and is cut to its
     # first 20 characters and `..`; interaction rows print `label #|` then the second factor's line. Labels are ours.
     write_dta(labelled(), str(tmp_path / "d.dta"))
-    it, out = run("use d, clear\nreg y ib1.tax##i.inc, cl(cl)\ntestparm i.tax#i.inc\n", tmp_path, linesize=90)
+    it, out = run("set linesize 90\nuse d, clear\nreg y ib1.tax##i.inc, cl(cl)\ntestparm i.tax#i.inc\n", tmp_path)
     lines = out.splitlines()
     assert "-" * 89 in lines
     assert any(ln.startswith("Payroll and sales ta..  |") for ln in lines)
@@ -262,13 +451,27 @@ def test_value_labels_cap_the_column_and_interactions_take_two_lines(tmp_path):
     assert " ( 1)  2.tax#1.inc = 0" in lines and " ( 2)  3.tax#1.inc = 0" in lines
 
 
+@pytest.mark.parametrize(("options", "prelude"), [
+    (["--linesize", "84"], ""),
+    ([], "set linesize 83\n"),
+])
+def test_capped_coefficient_name_block_follows_printed_width(tmp_path, options, prelude):
+    write_dta(labelled(), str(tmp_path / "d.dta"))
+    source, transcript = tmp_path / "t.do", tmp_path / "transcript.txt"
+    source.write_text(prelude + "use d, clear\nreg y i.tax, cl(cl)\n")
+    assert main(["run", str(source), "--cwd", str(tmp_path), "--transcript", str(transcript), *options]) == 0
+    lines = transcript.read_text().splitlines()
+    assert "-" * 82 in lines
+    assert next(line for line in lines if "Payroll and" in line).index("|") == 17  # after one separator space
+
+
 def test_value_labels_widen_when_the_table_stays_inside(tmp_path):
     # As in 9N6PBH: an 18-wide column (84-column table at linesize 90) widens; here the longest need is
     # a 15-character label + indent = 16, so an 82-column table with labels uncut.
     ds = labelled()
     ds.value_labels["tax"][3.0] = "Flat sales tax"
     write_dta(ds, str(tmp_path / "d.dta"))
-    _, out = run("use d, clear\nreg y i.tax, cl(cl)\n", tmp_path, linesize=90)
+    _, out = run("set linesize 90\nuse d, clear\nreg y i.tax, cl(cl)\n", tmp_path)
     lines = out.splitlines()
     assert "-" * 82 in lines and any(ln.startswith(" Flat sales tax  |") for ln in lines)
 
@@ -312,3 +515,139 @@ def test_regress_anova_cells_use_nine_significant_digits(tmp_path):
     assert _ss(5306.27410) == "5306.2741"
     with pytest.raises(Unsupported):
         _ss(2.5e9)
+
+
+def weighted_panel():
+    rng = np.random.default_rng(15)
+    cl = np.repeat(np.arange(1, 9), 8).astype(float)
+    year = np.tile(np.repeat(np.arange(1, 5), 2), 8).astype(float)
+    x1, x2, noise = rng.normal(size=(3, len(cl)))
+    return {"cl": cl, "year": year, "time": 6 - year, "x1": x1, "x2": x2,
+            "y": 2 + 0.5 * x1 + cl * 0.1 + noise, "w": rng.uniform(0.1, 8, len(cl))}
+
+
+WEIGHTED_REGRESS = "reg y x1 x2 i.year i.cl i.cl#c.time [aw=w], cluster(cl)"
+
+
+def test_analytic_cluster_matches_independent_fit_and_saves_estimates(tmp_path):
+    d = weighted_panel()
+    d["w"][[0, 2]] = [0, SYSMISS]
+    d["y"][0] = 45
+    for factor in (1, 7):
+        selected = (d["w"] > 0) & (d["w"] < SYSMISS)
+        w_full = d["w"].copy()
+        w_full[selected] *= factor
+        data = {**d, "w": w_full}
+        write(tmp_path, data)
+        it, out = run(f"use d, clear\n{WEIGHTED_REGRESS}\nestimates store weighted\n", tmp_path)
+        sel = selected
+        cl, year, time = (data[k][sel] for k in ("cl", "year", "time"))
+        X = np.column_stack([data["x1"][sel], data["x2"][sel], *[year == j for j in range(2, 5)],
+                             *[cl == g for g in range(2, 9)], *[(cl == g) * time for g in range(1, 8)],
+                             np.ones(sum(sel))])
+        w = data["w"][sel]
+        sw = np.sqrt(w / w.mean())
+        y = data["y"][sel]
+        beta, cov, groups = cluster_sandwich(sw * y, sw[:, None] * X, cl)
+        e = it.estimates["weighted"]
+        assert "ll" not in e
+        assert e["_unpinned"] == {"ll": "weighted regress log likelihood", "ll_0": "weighted regress log likelihood"}
+        j = e["_colnames"].index("8.cl#c.time")
+        assert e["_cols"][j].omitted and e["_b"][j] == 0
+        assert np.all(e["V"][j] == 0) and np.all(e["V"][:, j] == 0)
+        keep = np.arange(len(e["_b"])) != j
+        np.testing.assert_allclose(e["_b"][keep], beta, atol=1e-10)
+        np.testing.assert_allclose(e["V"][np.ix_(keep, keep)], cov, atol=1e-10)
+        assert e["N"] == sum(sel) and e["df_r"] == groups - 1
+        assert e["df_m"] == e["rank"] - 1 and e["F"] == SYSMISS
+        assert "note: 8.cl#c.time omitted because of collinearity" in out
+        assert f"F({int(e['df_m'])}, {groups - 1})" in out
+        assert any(line.rstrip().endswith("=          .") for line in out.splitlines() if "Prob > F" in line)
+
+
+@pytest.mark.parametrize("fault, message", [
+    ("missing cells", "incomplete factor-by-cluster cells .*model F degrees of freedom"),
+    ("time within cohort", "slope varies within the second factor"),
+    ("second dependency", "additional or near collinearity"),
+])
+def test_analytic_cluster_refuses_unwitnessed_omissions_before_output(tmp_path, fault, message):
+    d = weighted_panel()
+    if fault == "missing cells":
+        d["w"][:2] = 0
+    elif fault == "time within cohort":
+        d["time"][0] += 0.5
+    else:
+        d["x2"] = d["x1"].copy()
+    write(tmp_path, d)
+    out = io.StringIO()
+    it = Interp(cwd=str(tmp_path), out=out)
+    it.dispatch("use d, clear")
+    with pytest.raises(Unsupported, match=message):
+        it.dispatch(WEIGHTED_REGRESS)
+    assert not it.e
+    assert "sum of wgt" not in out.getvalue()
+
+
+@pytest.mark.skipif(not os.environ.get("OSE_CHECK_PUBLISHED_ANALYTIC_REGRESS"),
+                    reason="fetches open archive inputs")
+@pytest.mark.parametrize("manifest, count", [
+    ("dv-R7RYIV-table6and7.json", 3),
+    ("dv-R7RYIV-table_appendix5and6.json", 6),
+])
+def test_analytic_cluster_matches_published_r7ryiv_blocks(tmp_path, manifest, count):
+    import cases
+    import logmatch
+    from run import log_linesize
+
+    root = Path(__file__).resolve().parents[2]
+    case = cases.load(root / "tests" / "cases" / "open" / manifest)
+    workspace = Path(cases.workspace(case, str(tmp_path / "work")))
+    expected = cases.expected_text(case)
+    out = io.StringIO()
+    it = Interp(cwd=str(workspace), out=out)
+    it.set_width(log_linesize(expected) - 1)
+    with pytest.raises(Unsupported, match="incomplete factor-by-cluster cells"):
+        it.run_file(str(workspace / case["dofile"]))
+
+    def blocks(text):
+        return [b for b in logmatch.parse_log(text) if b.key.startswith("reg ")]
+
+    reference, actual = blocks(expected), blocks(out.getvalue())
+    assert len(actual) == count + 1
+    for want, got in zip(reference[:count], actual[:count], strict=True):
+        assert want.key == got.key
+        assert want.out == got.out
+    assert actual[count].key == reference[count].key
+    assert actual[count].out[0].startswith("ose: not implemented:")
+
+
+def _coef_row(out, name):
+    for ln in out.splitlines():
+        if ln.strip().startswith(name + " |"):
+            return [float(v) for v in ln.split("|")[1].split()[:2]]
+    raise AssertionError(f"no row {name} in\n{out}")
+
+
+@pytest.mark.parametrize("cond", ["g == 2", "g == 1"])
+def test_single_level_factor_in_the_sample_is_refused(tmp_path, cond):
+    # Stata prints `note: <level>.g omitted because of collinearity` (EX9SDT, logit); the engine would print
+    # a table without the note, so regress refuses and names the variable, before any output.
+    write(tmp_path, data())
+    with pytest.raises(Unsupported, match="factor variable g holding one level"):
+        run(f"use d, clear\nreg y x1 i.g if {cond}\n", tmp_path)
+    with pytest.raises(Unsupported, match="factor variable g holding one level"):
+        run(f"use d, clear\nreg y x1 i.g if {cond}, vce(cluster x2)\n", tmp_path)
+
+
+@pytest.mark.parametrize("cond,levels", [("g < 3", (1.0, 2.0)), ("g > 1", (2.0, 3.0))])
+def test_two_levels_in_the_sample_still_fit_against_the_lowest_in_sample_level(tmp_path, cond, levels):
+    # Control: not refused. With the data's lowest level absent (g > 1) the base is the lowest level of the
+    # sample; no open-list log pins that rule for 2+ levels, so the check is the explicit-column fit.
+    d = data()
+    write(tmp_path, d)
+    _, out = run(f"use d, clear\nreg y x1 i.g if {cond}\n", tmp_path)
+    keep = (d["g"] >= levels[0]) & (d["g"] <= levels[1])
+    X = np.column_stack([d["x1"][keep], (d["g"][keep] == levels[1]).astype(float), np.ones(keep.sum())])
+    b = np.linalg.lstsq(X, d["y"][keep], rcond=None)[0]
+    assert _coef_row(out, f"{int(levels[1])}.g")[0] == pytest.approx(b[1], abs=5e-7)
+    assert _coef_row(out, "_cons")[0] == pytest.approx(b[2], abs=5e-7)

@@ -110,6 +110,13 @@ def test_unsupported_fails_loudly(tmp_path):
         run("set obs 2\nnosuchcommand x\n", tmp_path)
 
 
+def test_pause_is_silent_when_disabled(tmp_path):
+    _, out = run("pause\npause checkpoint here\npause on\npause off\npause another checkpoint\n", tmp_path)
+    assert [line for line in out.splitlines() if line not in ("", ". ")] == [
+        ". pause", ". pause checkpoint here", ". pause on", ". pause off", ". pause another checkpoint",
+    ]
+
+
 def test_semicolon_mode_star_comments():
     # doi:10.7910/DVN/R7RYIV table6and7.do: a blank line, then a "*" comment ending at ";"
     src = "# delimit ;\nset more off;\n\n*  Building the second wave;\ngen x = 1;\n" \
@@ -137,6 +144,26 @@ def test_semicolon_mode_text_after_semicolon_opens_next_echo():
     assert st.raw == [" /*  note */", "replace b=2;"]
     st = next(l for l in ls if l.text.startswith("gen c"))
     assert st.raw == ["gen c=3;"]
+
+
+def test_semicolon_mode_three_statements_on_one_line_each_echo():
+    # open PKWF1G log l.17-23: each statement on the line echoes from just after the previous ";"
+    ls = logical_lines("#delimit ;\n\tgen y=1; egen a=min(y), by(s); egen b=max(y), by(s);\ngen c=3;\n")
+    st = [l for l in ls if l.text and not l.text.startswith("#")]
+    assert [l.raw for l in st[:3]] == [["\tgen y=1;"], [" egen a=min(y), by(s);"], [" egen b=max(y), by(s);"]]
+    assert [l.text for l in st[:3]] == ["gen y=1", "egen a=min(y), by(s)", "egen b=max(y), by(s)"]
+    assert st[3].raw == ["gen c=3;"]
+
+
+def test_set_mat_is_matsize_and_mata_clear_only(tmp_path):
+    # census: `set mat #` 8 echoes and `mata clear` 3 of 4 echoes, each followed directly by the next prompt
+    it, out = run("set mat 733\nmata: mata clear\nmata clear\n", tmp_path)
+    assert it.settings["matsize"] == "733"
+    assert all(not l or l.startswith(". ") or l == "." for l in out.splitlines()), out
+    for src in ("mata\n", "mata: x = 1\n", "mata: mata clear x\n", "mata describe\n"):
+        from ose.errors import Unsupported
+        with pytest.raises(Unsupported, match="Mata"):
+            run(src, tmp_path)
 
 
 # Census 11-25: authors' logs use `u` (153 times, 28 logs) and `so` (147, 26 logs) with no error after them.
@@ -168,3 +195,39 @@ def test_save_tempfile_suffix_and_not_found_note(tmp_path):
     assert out.count(f"(file {u} not found)") == 1          # the second replace finds the file
     assert "(file b.dta" not in out and "file b.dta saved\n" in out   # not a tempfile: no witness for the note
     assert "file c.dta saved\n" in out and "(file c.dta" not in out
+
+
+G1UYL0_SET_MEM = (  # open package G1UYL0 (CC0), evaluation.log lines 33-36, linesize 80
+    "set memory ignored.\n"
+    "    Memory no longer needs to be set in modern Statas; memory adjustments are\n"
+    "    performed on the fly automatically.\n")
+
+
+@pytest.mark.parametrize("cmd", ["set mem 500m", "set memo 1g", "set memor 200m", "set memory 64m"])
+def test_set_memory_prints_the_ignored_note(cmd, tmp_path):
+    it, out = run(f"set obs 3\n{cmd}\ndisplay _N\n", tmp_path)
+    assert f". {cmd}\n{G1UYL0_SET_MEM}" in out
+    assert out.split(G1UYL0_SET_MEM, 1)[1].lstrip("\n").startswith(". display _N\n3\n")
+
+
+def test_set_memory_under_capture_prints_nothing(tmp_path):
+    it, out = run("set obs 3\ncapture set mem 300m\ndisplay _rc\n", tmp_path)
+    assert ". capture set mem 300m\n. display _rc\n0\n" in out
+
+
+def test_set_unknown_setting_is_still_unsupported(tmp_path):
+    from ose.errors import Unsupported
+    with pytest.raises(Unsupported):
+        run("set me 500m\n", tmp_path)
+
+
+def test_summarize_identical_values_have_zero_spread(tmp_path):
+    """np.mean of three 3.3s is 1 ulp off 3.3; summarize must still give sd 0 and no skewness or kurtosis."""
+    src = "clear\nset obs 3\ngen double x = 3.3\ngen double y = _n\nsummarize x\n"
+    it, out = run(src, tmp_path)
+    assert it.r["sd"] == 0.0 and it.r["Var"] == 0.0 and it.r["mean"] == 3.3
+    assert "e-16" not in out
+    it.dispatch("summarize x, detail")
+    assert it.r["sd"] == 0.0 and it.r["skewness"] == M.SYSMISS and it.r["kurtosis"] == M.SYSMISS
+    it.dispatch("summarize y")
+    assert it.r["sd"] == 1.0 and it.r["mean"] == 2.0

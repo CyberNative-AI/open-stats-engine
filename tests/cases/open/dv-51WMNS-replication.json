@@ -1,0 +1,35 @@
+{
+ "id": "dv-51WMNS-replication",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/51WMNS",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/51WMNS",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "retrieved": "2026-11-25"
+ },
+ "files": [
+  {
+   "path": "Data/Clean/Gillooly_Shenk_CCdata.dta",
+   "original": true,
+   "file_id": 13322621,
+   "sha256": "b9b09f62e28ac363326c57bea5356c3f83981267d2d5f6f9c6743f93b9e59adf"
+  },
+  {
+   "path": "replication.do",
+   "original": false,
+   "file_id": 13322622,
+   "sha256": "6b6e50bd6460bbcae02429e075580bd7c96f10d68c69b7590ed92fa1861aba54"
+  }
+ ],
+ "dofile": "replication.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 13322623,
+  "sha256": "747e48f944c971b7d553fe6c229c975fa4b9478c02e5d4dac80a6ef43f93de22"
+ },
+ "dirs": [
+  "Logs"
+ ]
+}

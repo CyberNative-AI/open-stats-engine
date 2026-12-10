@@ -48,6 +48,7 @@ def test_describe_and_codebook(inspect_dataset, tmp_path):
     assert " " * 46 + "Item group\n" in full
     assert "text            str3    %3s\n" in full
     assert "Sorted by: sequence\n" in full
+    assert codebook.splitlines().count("-" * 90) == 4
     assert "Range: [1,2]                         Units: 1\n" in codebook
     assert "Unique values: 2                         Missing .: 1/12\n" in codebook
     assert "    5         1  First\n" in codebook
@@ -73,6 +74,36 @@ def test_unwitnessed_forms_stop_without_partial_output(inspect_dataset, command)
     assert output.getvalue() == ""
 
 
+def test_describe_at_80_with_saved_data(inspect_dataset):
+    interpreter, output = inspect_dataset
+    interpreter.dispatch("set linesize 80")
+    interpreter.dispatch("describe")
+    assert output.getvalue().splitlines().count("-" * 80) == 3
+
+
+@pytest.mark.parametrize("width", [80, 200])
+def test_describe_fullnames_keeps_long_name_whole(inspect_dataset, width):
+    interpreter, output = inspect_dataset
+    interpreter.dispatch(f"set linesize {width}")
+    interpreter.dispatch("d, f")
+    assert output.getvalue().splitlines().count("-" * width) == 3
+    assert "\nlong_category_name\n                float" in output.getvalue()
+    assert "text            str3    %3s\n" in output.getvalue()
+
+
+@pytest.mark.parametrize("storage", ["float", "double"])
+def test_codebook_wide_numeric_summary_reports_tenths(tmp_path, storage):
+    output = io.StringIO()
+    it = Interp(cwd=str(tmp_path), out=output)
+    it.dispatch("set linesize 200")
+    it.dispatch("set obs 12")
+    it.dispatch(f"generate {storage} amount = _n / 10")
+    it.dispatch("codebook amount")
+    assert "-" * 200 + "\n" in output.getvalue()
+    assert "Range: [.1,1.2]                      Units: .1\n" in output.getvalue()
+    assert "Unique values: 12                        Missing .: 0/12\n" in output.getvalue()
+
+
 
 def _linesize(ds, interpreter, size):
     interpreter.dispatch(f"set linesize {size}")
@@ -83,14 +114,14 @@ def _var(ds, name):
 
 
 @pytest.mark.parametrize("change, command", [
-    (lambda ds, it: _linesize(ds, it, 80), "describe"),
+    (lambda ds, it: _linesize(ds, it, 60), "describe"),
     (lambda ds, it: _linesize(ds, it, 80), "codebook sequence"),
     (lambda ds, it: setattr(ds, "label", "A generated label"), "describe"),
     (lambda ds, it: ds.chars.setdefault("_dta", {}).update(note0="1", note1="generated"), "describe"),
     (lambda ds, it: setattr(_var(ds, "sequence"), "format", "%tcCCYY-NN-DD"), "describe"),
     (lambda ds, it: setattr(_var(ds, "sequence"), "data", _var(ds, "sequence").data * 10), "codebook sequence"),
     (lambda ds, it: setattr(_var(ds, "sequence"), "label", "x" * 85), "codebook sequence"),
-], ids=["describe-80", "codebook-80", "data-label", "notes", "wide-format", "units-10", "long-heading"])
+], ids=["describe-grid-too-wide", "codebook-80", "data-label", "notes", "wide-format", "units-10", "long-heading"])
 def test_unwitnessed_layouts_refuse(inspect_dataset, change, command):
     interpreter, output = inspect_dataset
     interpreter.dispatch("set linesize 90")

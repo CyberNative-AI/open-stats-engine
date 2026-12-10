@@ -98,6 +98,8 @@ def _grouped(vals, sel, gid, k, fn, empty):
 def _sd(x):
     if len(x) < 2:
         return M.SYSMISS
+    if np.all(x == x[0]):
+        return 0.0  # identical values: exactly 0, not the 1e-16 an ulp-off mean leaves
     return float(np.sqrt(np.sum((x - np.sum(x) / len(x)) ** 2) / (len(x) - 1)))
 
 
@@ -164,6 +166,8 @@ def cmd_egen(it, rest):
     default_typ = it.settings.get("type", "float")
 
     if fcn in ("group", "tag", "rowtotal"):
+        if fcn == "tag":
+            it.ds.require_row_order("egen tag")
         if byprefix or "by" in opts:
             raise Unsupported(f"egen {fcn}() with by")
         names = it.ds.expand_varlist(re.sub(r"\s*-\s*", "-", args).split())

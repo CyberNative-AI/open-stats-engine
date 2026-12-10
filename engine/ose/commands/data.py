@@ -1,4 +1,5 @@
 """Data management commands."""
+import ntpath
 import os
 import re
 
@@ -6,7 +7,7 @@ import numpy as np
 
 from .. import missing as M
 from .. import expr as X
-from ..dataset import Dataset, Variable, default_format, fits, is_str, to_float32, NUMERIC
+from ..dataset import Dataset, Variable, default_format, fits, is_str, to_float32, FLOAT_MAX, NUMERIC
 from ..dta import read_dta, write_dta
 from ..errors import StataError, Unsupported
 from ..interp import command
@@ -46,6 +47,7 @@ def eval_expr(it, text):
 
 
 def in_mask(it, text):
+    it.ds.require_row_order("an in range")
     N = it.ds.N
     m = np.zeros(N, dtype=bool)
     t = text.strip()
@@ -84,35 +86,48 @@ def row_mask(it, p):
 
 # --- reading and writing ----------------------------------------------------
 
+def read_case_dta(it, path):
+    return read_dta(path, order_marks=getattr(it, "dta_order_marks", None))
+
+
 @command("use", 1)
 def cmd_use(it, rest):
     p = parse_standard(rest)
-    o = opt_lookup(p.options, "clear nolabel")
+    o = opt_lookup(p.options, "clear nolabel replace")
+    # `replace` is not in the manual's option list, but the census witnesses it acting as `clear`: 211 echoes of
+    # `use ..., replace` in Dataverse census logs (11-26), none followed by an error, 114 of them after a command
+    # had changed the data in memory. Only the full word is witnessed, so no abbreviation is accepted.
+    if "replace" in o:
+        o = set(o) | {"clear"}
     if p.using:
         fname = p.using
         varspec = p.varlist
     else:
         fname = unquote(p.varlist)
         varspec = ""
-    if not os.path.splitext(fname)[1]:
+    if not ntpath.splitext(fname)[1]:
         fname += ".dta"
-    path = path_of(it, fname)
     if it.ds.changed and it.ds.N and "clear" not in o:
         raise StataError("no; dataset in memory has changed since last saved", 4)
+    path = path_of(it, fname, read=True)
     if not os.path.exists(path):
         raise StataError(f"file {fname} not found", 601)
-    ds = read_dta(path)
+    ds = read_case_dta(it, path)
     if varspec.strip():
         names = ds.expand_varlist(varspec.split())
         ds.vars = [v for v in ds.vars if v.name in set(names)]
     if p.if_ or p.in_:
-        it2 = type("T", (), {})()
+        previous = it.ds
         it.ds = ds
-        mask = row_mask(it, p)
-        ds.keep_rows(mask)
+        try:
+            ds.keep_rows(row_mask(it, p))
+        finally:
+            it.ds = previous
     ds.varabbrev = it.settings.get("varabbrev", "on") == "on"
     ds.filename = path
     ds.changed = False
+    from .tsset import restore_declaration
+    restore_declaration(ds)
     it.ds = ds
     if ds.label:
         it.print(f"({ds.label})")
@@ -122,12 +137,15 @@ def cmd_use(it, rest):
 def cmd_save(it, rest):
     p = parse_standard(rest)
     o = opt_lookup(p.options, "replace emptyok noLabel orphans")
-    fname = unquote(p.varlist) if p.varlist.strip() else it.ds.filename
+    explicit_name = bool(p.varlist.strip())
+    fname = unquote(p.varlist) if explicit_name else it.ds.filename
     if not fname:
         raise StataError("invalid file specification", 198)
-    if not os.path.splitext(fname)[1]:
+    it.ds.require_complete_varlist("save")
+    if not ntpath.splitext(fname)[1]:
         fname += ".dta"
-    path = path_of(it, fname)
+    # The current dataset's filename has already passed through the resolver.
+    path = path_of(it, fname, authored=explicit_name)
     exists = os.path.exists(path)
     if exists and "replace" not in o:
         raise StataError(f"file {fname} already exists", 602)
@@ -138,13 +156,47 @@ def cmd_save(it, rest):
         # No open log shows replace on another file that did not exist (the authors' outputs were already there),
         # so the note is printed for tempfiles only.
         it.print(f"(file {fname} not found)")
-    it.ds.timestamp = write_dta(it.ds, path)
+    # Keep the mark with this interpreter across do-files and clear commands.
+    # The DTA itself remains the same file other tools would have read.
+    if it.ds.order_unsettled and not hasattr(it, "dta_order_marks"):
+        it.dta_order_marks = {}
+    it.ds.timestamp = write_dta(it.ds, path, order_marks=getattr(it, "dta_order_marks", None))
     it.ds.changed = False
     it.ds.filename = path
     # Witnessed in HNPXO1 08 and 09 (7 tempfile saves): a name whose extension is not .dta gets the format suffix.
     # Long notes wrap in the logs at a width the two witnesses do not pin (75 to 77); printed unwrapped here.
-    dta = os.path.splitext(fname)[1].lower() == ".dta"
+    dta = ntpath.splitext(fname)[1].lower() == ".dta"
     it.print(f"file {fname} saved" if dta else f"file {fname} saved as .dta format")
+
+
+@command("insobs")
+def cmd_insobs(it, rest):
+    args, options = split_top(rest)
+    opts = parse_options(options or "")
+    if set(opts) != {"after"}:
+        raise Unsupported("insobs requires after()")
+    count_text, after_text = args.strip(), str(opts["after"]).strip()
+    # Only literal counts and in-range positions are witnessed; their error
+    # text and code are not, so everything else refuses instead of guessing.
+    if not all(re.fullmatch(r"[0-9]+", text) for text in (count_text, after_text)):
+        raise Unsupported("insobs with a count or after() position that is not a literal integer")
+    count, after = int(count_text), int(after_text)
+    ds = it.ds
+    n = ds.N
+    if count < 1 or not 1 <= after <= n:
+        raise Unsupported("insobs with a zero count or an after() position outside 1 to _N")
+    ds.require_row_order("insobs after()")
+    columns = []
+    for variable in ds.vars:
+        blank = np.full(count, "", dtype=object) if variable.isstr else np.full(count, M.SYSMISS)
+        columns.append(np.concatenate((variable.data[:after], blank, variable.data[after:])))
+    for variable, data in zip(ds.vars, columns):
+        variable.data = data
+    ds._N = n + count
+    ds.sortedby = []
+    ds.row_epoch += 1
+    ds.changed = True
+    it.print(f"({plural(count, 'observation', 'observations')} added)")
 
 
 # --- keep / drop -------------------------------------------------------------
@@ -163,7 +215,8 @@ def _keepdrop(it, rest, keep):
         return
     names = it.ds.expand_varlist(p.varlist.split())
     if keep:
-        names = [n for n in it.ds.names() if n not in set(names)]
+        names = [v.name for v in it.ds.vars if v.name not in set(names)]
+        it.ds.unbuilt = {}  # an explicit keep list drops them (naming one refuses in find)
     it.ds.drop_vars(names)
 
 
@@ -253,12 +306,26 @@ def cmd_generate(it, rest):
 
 
 def _promote(typ, vals):
-    """Smallest type at least as wide as typ that holds vals exactly."""
+    """Choose the storage type for numeric replacement values."""
     order = ["byte", "int", "long", "float", "double"]
     if typ == "double":
         return typ
     v = np.asarray(vals, dtype=np.float64)
-    nonint = np.any((v < M.SYSMISS) & (v != np.floor(v)))
+    present = v < M.SYSMISS
+    nonint = np.any(present & (v != np.floor(v)))
+    if typ in ("byte", "int") and nonint:
+        # Census 12-03: `was byte now float` 182 lines in 24 logs, `was byte now double` 0;
+        # `was int now float` 76 lines in 37 logs. The only `was int now double` lines (60, one log)
+        # come from merge key promotion, not replace. Use double if float rounding would change a
+        # whole number in the replacement.
+        value = v[present]
+        whole = value[value == np.floor(value)]
+        if np.all(np.abs(value) <= FLOAT_MAX) and fits(whole, "float"):
+            return "float"
+        return "double"
+    if typ == "long" and (nonint or not fits(v, "long")):
+        # float cannot hold every long; census 11-26: 33 `was long now double`, 0 `was long now float`
+        return "double"
     i = order.index(typ)
     for t in order[i:]:
         if t in ("byte", "int", "long"):
@@ -292,7 +359,11 @@ def cmd_replace(it, rest):
         changed = int((new != old).sum())
         need = max([len(s.encode("utf-8", "surrogateescape")) for s in new] + [1])
         if v.type != "strL" and need > int(v.type[3:]):
-            v.type = f"str{need}" if need <= 2045 else "strL"
+            if need > 2045:
+                raise Unsupported("replace promoting a string variable to strL (note not in a log)")
+            # EX9SDT log 10871675 l.2379: the widening is announced before the change count, as for numeric types.
+            it.print(f"variable {v.name} was {v.type} now str{need}")
+            v.type = f"str{need}"
             v.format = default_format(v.type)
         v.data = new
         tomiss = int(((new == "") & (old != "") & m).sum())
@@ -327,28 +398,78 @@ def cmd_replace(it, rest):
 def cmd_sort(it, rest):
     p = parse_standard(rest, using=False)
     names = it.ds.expand_varlist(p.varlist.split())
-    it.ds.sort(names)
+    it.ds.sort(names, stable=p.options.get("stable") is True, order_source="sort")
 
 
 @command("gsort")
 def cmd_gsort(it, rest):
-    main, _ = split_top(rest, ",")
-    toks = main.split()
-    keys = []
-    for t in toks:
-        desc = t.startswith("-")
-        n = it.ds.find(t.lstrip("+-")).name
-        keys.append((n, desc))
-    arrs = []
-    for n, desc in reversed(keys):
-        d = it.ds.find(n).data
-        if d.dtype == object:
-            u, inv = np.unique(d.astype(str), return_inverse=True)
-            d = inv.astype(np.float64)
-        arrs.append(-d if desc else d)
-    idx = np.lexsort(arrs)
+    main, opttext = split_top(rest, ",")
+    opts = parse_options(opttext or "")
+    for name in opts:
+        low = name.lower()
+        # Only the full spelling of mfirst is documented; an abbreviation or a "no" form
+        # could be accepted or be an error, so neither is guessed.
+        if low != "mfirst" and ("mfirst".startswith(low) or low.startswith("no")):
+            raise Unsupported(f"gsort option {name}")
+    o = opt_lookup(opts, "Generate() mfirst")
+    if "generate" in o:
+        raise Unsupported("gsort generate()")
+    mfirst = "mfirst" in o
+    # [D] gsort: "+"/"-" binds to the next name, so `- x` is `-x` and `a-b` is `a -b`.
+    keys, sign = [], None
+    for t in re.findall(r"[+-]|[^\s+-]+", main):
+        if t in "+-":
+            if sign is not None:
+                raise Unsupported("gsort with two signs in a row")  # error text not witnessed
+            sign = t
+            continue
+        keys.append((it.ds.find(t).name, sign == "-"))
+        sign = None
+    if not keys or sign is not None:
+        raise Unsupported("gsort without a variable after each sign")  # error text not witnessed
+    idx = _gsort_order(it, keys, mfirst)
+    if not any(d for _, d in keys) and it.ds.already_sorted([n for n, _ in keys], idx):
+        return  # decisions 17: already sorted is left alone
     it.ds.take_rows(idx)
     it.ds.sortedby = [n for n, desc in keys if not desc] if not any(d for _, d in keys) else []
+    it.ds.update_sort_order([n for n, _ in keys], "gsort")
+
+
+def _gsort_order(it, keys, mfirst):
+    """Stable row order for gsort keys [(name, descending)].
+
+    [D] gsort (r19): missing values "are placed last within arrangements, regardless of
+    the direction of the sort"; mfirst places them "first in descending orderings rather
+    than last". The manual does not say how . and .a-.z order among themselves in a
+    descending key, so the order is computed both ways and a difference is refused.
+    """
+    def arrays(missing_rising):
+        arrs = []
+        for n, desc in reversed(keys):  # lexsort: last array is the primary key
+            v = it.ds.find(n)
+            d = v.data
+            if v.isstr:
+                if desc and mfirst and (d == "").any():
+                    raise Unsupported("gsort mfirst with an empty string in a descending string key")
+                d = np.unique(d.astype(str), return_inverse=True)[1].astype(np.float64)
+                arrs.append(-d if desc else d)
+            elif not desc:
+                arrs.append(d)  # ascending: as sort, . < .a < ... < .z after every number
+            else:
+                miss = d >= M.SYSMISS
+                arrs.append(np.where(miss, d if missing_rising else -d, -d))
+                arrs.append(miss if not mfirst else ~miss)  # block: False sorts first
+        return arrs
+
+    def missing_kinds(n):
+        data = it.ds.find(n).data
+        return len(np.unique(data[data >= M.SYSMISS]))
+
+    idx = np.lexsort(arrays(True))
+    mixed = any(desc and not it.ds.find(n).isstr and missing_kinds(n) > 1 for n, desc in keys)
+    if mixed and not np.array_equal(idx, np.lexsort(arrays(False))):
+        raise Unsupported("gsort order among different missing values (. and .a-.z) in a descending key")
+    return idx
 
 
 @command("order")
@@ -538,6 +659,8 @@ def cmd_count(it, rest):
 
 @command("preserve", 4)
 def cmd_preserve(it, rest):
+    if it.in_data_frame:
+        raise Unsupported("preserve inside a frame block")
     o = opt_lookup(parse_options(split_top(rest, ",")[1] or ""), "changed")
     if split_top(rest, ",")[0].strip():
         raise StataError("invalid syntax", 198)
@@ -550,6 +673,8 @@ def cmd_preserve(it, rest):
 
 @command("restore", 4)
 def cmd_restore(it, rest):
+    if it.in_data_frame:
+        raise Unsupported("restore inside a frame block")
     o = opt_lookup(parse_options(split_top(rest, ",")[1] or ""), "NOT PREServe")
     if split_top(rest, ",")[0].strip():
         raise StataError("invalid syntax", 198)
@@ -607,4 +732,74 @@ def cmd_encode(it, rest):
     v.vlabel = lab
     v.label = src.label
     it.ds.value_labels[lab] = existing
+    it.ds.add(v)
+
+
+# --- decode ----------------------------------------------------------------------
+
+# Value-label keys from this value up are the int32 codes a .dta file uses for
+# labels on missing values (.a, .b, ...).
+_MISSING_KEYS_FROM = 2147483621
+
+
+@command("decode")
+def cmd_decode(it, rest):
+    """decode v, generate(new): a string copy of v's value-label text.
+
+    Witnessed: a row whose v is missing gets "" (census: a tabulation of the
+    decoded variable leaves out exactly the rows where v was missing). The new
+    variable carries v's variable label (census: tabulation header). Width is
+    the longest label text used, in bytes (no open describe after a decode
+    shows it). Everything else is refused, not guessed.
+    """
+    if getattr(it, "by", None) is not None:
+        raise Unsupported("by ...: decode")
+    p = parse_standard(rest, using=False)
+    if p.weight:
+        raise Unsupported("decode with a weight")
+    if p.if_ or p.in_:
+        raise Unsupported("decode with if or in")
+    gen = None
+    for name, val in p.options.items():
+        low = name.lower()
+        if "generate".startswith(low) and len(low) >= 1 and val is not True:
+            gen = val
+        else:
+            raise Unsupported(f"decode option {name}")
+    if gen is None:
+        raise Unsupported("decode without generate()")
+    names = p.varlist.split()
+    if len(names) != 1:
+        raise Unsupported("decode with other than one variable")
+    src = it.ds.find(names[0])
+    if src.isstr:
+        raise Unsupported(f"decode of string variable {src.name}")
+    if not src.vlabel:
+        raise Unsupported(f"decode of {src.name}, which has no value label")
+    table = it.ds.value_labels.get(src.vlabel)
+    if table is None:
+        raise Unsupported(f"decode of {src.name}, whose value label {src.vlabel} is not defined")
+    new = gen.strip()
+    if not re.match(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$", new):
+        raise StataError(f"{new} invalid name", 198)
+    if it.ds.has(new):
+        raise Unsupported(f"decode generate({new}): variable already exists")
+    vals = np.asarray(src.data, dtype=np.float64)
+    miss = M.is_missing(vals)
+    if miss.any() and any(k >= _MISSING_KEYS_FROM for k in table):
+        raise Unsupported(f"decode of {src.name}: missing values with a label set that labels missing codes")
+    out = []
+    for x, m in zip(vals, miss):
+        if m:
+            out.append("")
+            continue
+        k = int(x) if float(x).is_integer() else None
+        if k is None or k not in table:
+            raise Unsupported(f"decode of {src.name}: value {x:g} has no label in {src.vlabel}")
+        out.append(table[k])
+    width = max([len(s.encode("utf-8", "surrogateescape")) for s in out] + [1])
+    if width > 2045:
+        raise Unsupported("decode of label text longer than 2045 bytes (strL)")
+    v = Variable(new, f"str{width}", np.array(out, dtype=object))
+    v.label = src.label
     it.ds.add(v)

@@ -1,10 +1,11 @@
 """The in-memory dataset: one rectangular table of typed columns."""
 import fnmatch
+from typing import NamedTuple
 
 import numpy as np
 
 from . import missing as M
-from .errors import StataError
+from .errors import StataError, Unsupported
 
 NUMERIC = ("byte", "int", "long", "float", "double")
 DEFAULT_FMT = {"byte": "%8.0g", "int": "%8.0g", "long": "%12.0g", "float": "%9.0g", "double": "%10.0g"}
@@ -52,8 +53,19 @@ def fits(a, t):
     return bool(np.all((v == np.floor(v)) & (v >= lo) & (v <= hi)))
 
 
+class UnwitnessedLabel:
+    """A variable label a command sets but no published log shows: reading it refuses.
+
+    Setting a new label replaces it, so `label variable` after the command works as usual.
+    """
+    __slots__ = ("reason",)
+
+    def __init__(self, reason):
+        self.reason = reason
+
+
 class Variable:
-    __slots__ = ("name", "type", "data", "format", "label", "vlabel")
+    __slots__ = ("name", "type", "data", "format", "_label", "vlabel")
 
     def __init__(self, name, type, data, format=None, label="", vlabel=""):
         self.name = name
@@ -64,11 +76,32 @@ class Variable:
         self.vlabel = vlabel or ""
 
     @property
+    def label(self):
+        if isinstance(self._label, UnwitnessedLabel):
+            from .errors import Unsupported
+            raise Unsupported(self._label.reason)
+        return self._label
+
+    @label.setter
+    def label(self, value):
+        self._label = value
+
+    @property
     def isstr(self):
         return is_str(self.type)
 
     def copy(self):
-        return Variable(self.name, self.type, self.data.copy(), self.format, self.label, self.vlabel)
+        return Variable(self.name, self.type, self.data.copy(), self.format, self._label, self.vlabel)
+
+
+class TimeDeclaration(NamedTuple):
+    panel: Variable | None
+    time: Variable | None
+    delta: int
+
+    @property
+    def keys(self):
+        return tuple(var for var in (self.panel, self.time) if var is not None)
 
 
 class Dataset:
@@ -83,6 +116,33 @@ class Dataset:
         self.filename = ""
         self.timestamp = ""
         self.changed = False
+        self.row_epoch = 0  # counts the calls that dropped or reordered rows (an e(sample) mask goes stale)
+        self._time_declaration = None
+        # Reason string when row order is unspecified. Commands that read row order may refuse.
+        self.order_unsettled = None
+        # Variables a command creates in the original but that we do not build: name -> command.
+        # Reading the variable list while any are present refuses (it would silently omit them).
+        self.unbuilt = {}
+
+    @property
+    def time_declaration(self):
+        declaration = self._time_declaration
+        if declaration is not None and all(var in self.vars for var in declaration.keys):
+            return declaration
+
+    @time_declaration.setter
+    def time_declaration(self, declaration):
+        self._time_declaration = declaration
+
+    def require_complete_varlist(self, what):
+        if self.unbuilt:
+            names = " ".join(sorted(self.unbuilt))
+            raise Unsupported(f"{what} reads the variable list, which lacks {names} created by "
+                              f"{self.unbuilt[min(self.unbuilt)]} (not built)")
+
+    def require_row_order(self, what):
+        if self.order_unsettled:
+            raise Unsupported(f"{what} reads row order: {self.order_unsettled}")
 
     # --- shape -----------------------------------------------------------
     @property
@@ -103,6 +163,7 @@ class Dataset:
 
     # --- lookup ----------------------------------------------------------
     def names(self):
+        self.require_complete_varlist("this command")
         return [v.name for v in self.vars]
 
     def has(self, name):
@@ -121,6 +182,9 @@ class Dataset:
                 return v
         if abbrev is None:
             abbrev = self.varabbrev
+        if name in self.unbuilt or (abbrev and any(u.startswith(name) for u in self.unbuilt)):
+            raise Unsupported(f"variable {name} may be one that {self.unbuilt.get(name, 'a command')} "
+                              f"creates and we do not build")
         if abbrev:
             hits = [v for v in self.vars if v.name.startswith(name)]
             if len(hits) == 1:
@@ -135,11 +199,14 @@ class Dataset:
     def expand_varlist(self, tokens, allow_new=False):
         """Expand a list of name patterns (wildcards, ranges) into names."""
         out = []
-        names = self.names()
+        names = [v.name for v in self.vars]
         toks = list(tokens)
         i = 0
         while i < len(toks):
             t = toks[i]
+            if self.unbuilt and (t == "_all" or "-" in t or any(c in t for c in "*?~")
+                                 or (i + 1 < len(toks) and toks[i + 1] == "-")):
+                self.require_complete_varlist(f"varlist {t}")
             if i + 2 < len(toks) and toks[i + 1] == "-":
                 a = self.find(t).name
                 b = self.find(toks[i + 2]).name
@@ -181,6 +248,8 @@ class Dataset:
 
     # --- modification ----------------------------------------------------
     def add(self, var):
+        if var.name in self.unbuilt:
+            raise Unsupported(f"creating {var.name}, which {self.unbuilt[var.name]} creates and we do not build")
         if self.has(var.name):
             raise StataError(f"variable {var.name} already defined", 110)
         self.vars.append(var)
@@ -188,6 +257,8 @@ class Dataset:
 
     def drop_vars(self, names):
         s = set(names)
+        if self._time_declaration and any(var.name in s for var in self._time_declaration.keys):
+            self._time_declaration = None
         self.vars = [v for v in self.vars if v.name not in s]
         self.sortedby = [n for n in self.sortedby if n not in s] if not (s & set(self.sortedby)) else self.sortedby[:self._first_dropped(s)]
         self.changed = True
@@ -205,11 +276,13 @@ class Dataset:
         for v in self.vars:
             v.data = v.data[mask]
         self.changed = True
+        self.row_epoch += 1
 
     def take_rows(self, idx):
         for v in self.vars:
             v.data = v.data[idx]
         self.changed = True
+        self.row_epoch += 1
 
     def clear(self):
         self.__init__()
@@ -218,13 +291,21 @@ class Dataset:
         d = Dataset([v.copy() for v in self.vars], self.label, {k: dict(t) for k, t in self.value_labels.items()},
                     {k: dict(t) for k, t in self.chars.items()})
         d.sortedby = list(self.sortedby)
+        d.order_unsettled = self.order_unsettled
+        d.unbuilt = dict(self.unbuilt)
         d.varabbrev = self.varabbrev
         d.filename = self.filename
         d.timestamp = self.timestamp
         d._N = self.N
+        declaration = self.time_declaration
+        if declaration is not None:
+            copies = dict(zip(self.vars, d.vars))
+            d.time_declaration = TimeDeclaration(
+                copies.get(declaration.panel), copies.get(declaration.time), declaration.delta
+            )
         return d
 
-    def sort(self, names, stable=True):
+    def sort(self, names, *, stable=False, order_source=None):
         if self.N == 0 or not names:
             self.sortedby = list(names)
             return
@@ -233,5 +314,32 @@ class Dataset:
             v = self.find(n)
             keys.append(v.data.astype(str) if v.isstr else v.data)
         idx = np.lexsort(keys) if len(keys) > 1 else np.argsort(keys[0], kind="stable")
+        if self.already_sorted([self.find(n).name for n in names], idx):
+            return  # decisions 17: already sorted is left alone, order and mark unchanged
         self.take_rows(idx)
         self.sortedby = [self.find(n).name for n in names]
+        # stable keeps tied rows in incoming order: it adds no mark, but unique keys still settle it
+        self.update_sort_order(self.sortedby, None if stable else order_source)
+
+    def already_sorted(self, names, idx):
+        """True when our sort record begins with `names` and the rows really are in that
+        order (idx is the stable sorting permutation). A stale record never counts."""
+        return bool(names) and self.sortedby[:len(names)] == list(names) and bool(np.all(idx == np.arange(self.N)))
+
+    def update_sort_order(self, names, source=None):
+        """Track adjacent ties after sorting; only explicit sort commands introduce a mark."""
+        if not source and not self.order_unsettled:
+            return
+        ties = np.ones(max(self.N - 1, 0), dtype=bool)
+        for name in names:
+            data = self.var(name).data
+            ties &= data[1:] == data[:-1]
+        if not ties.any():
+            self.order_unsettled = None
+            return
+        if source and not self.order_unsettled:
+            keys = set(names)
+            for var in self.vars:
+                if var.name not in keys and (ties & (var.data[1:] != var.data[:-1])).any():
+                    self.order_unsettled = f"{source} has ties between distinguishable rows"
+                    break

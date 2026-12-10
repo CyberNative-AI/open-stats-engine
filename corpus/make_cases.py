@@ -91,7 +91,7 @@ def main():
         exp["sha256"] = C.sha256(C.fetch(exp))
         text = open(C.fetch(do), encoding="utf-8", errors="replace").read()
         dirs = sorted({os.path.dirname(m.strip('"'))
-                       for m in re.findall(r'(?:log using|graph export|save|export \w+ using|esttab using|'
+                       for m in re.findall(r'(?:log using|graph export|save|export \w+ using|esttab(?:\s+[^,\n]*?)?\s+using|'
                                            r'outreg2 using|putdocx save)\s+("[^"]+"|\S+)', text)
                        if os.path.dirname(m.strip('"')) and "$" not in m and "`" not in m})
         case = {

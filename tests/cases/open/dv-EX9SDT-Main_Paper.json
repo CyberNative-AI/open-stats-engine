@@ -1,0 +1,37 @@
+{
+ "id": "dv-EX9SDT-Main_Paper",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/EX9SDT",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/EX9SDT",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-25"
+ },
+ "files": [
+  {
+   "path": "your_path_here/Data_Clean.dta",
+   "file_id": 10871678,
+   "original": true,
+   "sha256": "10d4f47223b1e3034d6390e16f60beaf00c134106769c7eca0f7cddae009ba37"
+  },
+  {
+   "path": "Main_Paper.do",
+   "file_id": 10871681,
+   "original": false,
+   "sha256": "60164c2cd3900ae19bcb4267ee43af6b52b0b7d4542766e4d543a232614e1138"
+  }
+ ],
+ "dofile": "Main_Paper.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 10871674,
+  "sha256": "1b06dc6117c6a9002f454eb29488af306a97adcce0ef0cf240c29c112c377c8c"
+ },
+ "dirs": [
+  "your_path_here/Figures",
+  "your_path_here/Tables"
+ ]
+}

@@ -11,13 +11,18 @@ note, label or string value survives a round trip unchanged.
 Releases 113-117 are read as Latin-1 and saved as UTF-8.
 """
 import itertools
+import os
 import struct
 import time
+from hashlib import sha256
 
 import numpy as np
 
 from . import missing as M
 from .dataset import Dataset, Variable
+from .errors import Unsupported
+
+MARGINS_GRID_MAGIC = b"Open Stats Engine margins grid\n"
 
 # --- numeric type tables -------------------------------------------------
 NEW_TYPES = {65530: "byte", 65529: "int", 65528: "long", 65527: "float", 65526: "double", 32768: "strL"}
@@ -80,12 +85,28 @@ class _R:
         return s.split(b"\0", 1)[0].decode(enc, "surrogateescape")
 
 
-def read_dta(path):
+def _file_version(file):
+    """Identify the opened file and distinguish versions written to the same inode."""
+    st = os.fstat(file.fileno())
+    return (st.st_dev, st.st_ino), st.st_mtime_ns
+
+
+def read_dta(path, *, order_marks=None):
+    order_unsettled = None
     with open(path, "rb") as f:
         buf = f.read()
-    if buf[:11] == b"<stata_dta>":
-        return _read_new(buf)
-    return _read_old(buf)
+        if order_marks:
+            identity, mtime = _file_version(f)
+            marked = order_marks.get(identity)
+            if marked:
+                saved_mtime, saved_digest, reason = marked
+                if saved_mtime == mtime and saved_digest == sha256(buf).digest():
+                    order_unsettled = reason
+    if buf.startswith(MARGINS_GRID_MAGIC):
+        raise Unsupported("reading a saved margins grid as a dataset")
+    ds = _read_new(buf) if buf[:11] == b"<stata_dta>" else _read_old(buf)
+    ds.order_unsettled = order_unsettled
+    return ds
 
 
 def _read_new(buf):
@@ -295,7 +316,8 @@ def _from_internal(arr, typ):
     return a.astype("<f8")
 
 
-def write_dta(ds, path):
+def encode_dta(ds):
+    """Serialize a dataset for callers that publish a complete DTA atomically."""
     K = len(ds.vars)
     N = ds.N
     out = bytearray()
@@ -401,8 +423,21 @@ def write_dta(ds, path):
     offsets["stata_data"] = 0
     offsets["map"] = map_pos
     out[map_pos + 5:map_pos + 5 + 112] = b"".join(struct.pack("<Q", offsets[k]) for k in order)
+    return out, timestamp
+
+
+def write_dta(ds, path, *, order_marks=None):
+    out, timestamp = encode_dta(ds)
     with open(path, "wb") as f:
         f.write(out)
+        if order_marks is not None:
+            f.flush()
+            identity, mtime = _file_version(f)
+    if order_marks is not None:
+        if ds.order_unsettled:
+            order_marks[identity] = mtime, sha256(out).digest(), ds.order_unsettled
+        else:
+            order_marks.pop(identity, None)
     return timestamp
 
 

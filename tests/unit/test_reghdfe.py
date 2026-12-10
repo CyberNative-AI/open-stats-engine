@@ -174,6 +174,28 @@ def test_lone_slope_matches_dummy_regression(tmp_path):
             "reghdfe y duplicate c.x#i.year, absorb(firm ind_year) cluster(firm)\n", tmp_path)
 
 
+def test_long_factorial_slope_heading_preserves_fit(tmp_path):
+    write_panel(tmp_path)
+    cmd = "reghdfe y c.{var}##i.g, absorb(firm ind_year) cluster(firm)\n"
+    short, short_out = run("use p, clear\n" + cmd.format(var="x1"), tmp_path)
+    setup = "use p, clear\nrename x1 orchard_water_use\n"
+    long_cmd = cmd.format(var="orchard_water_use")
+    long, long_out = run(setup + long_cmd, tmp_path)
+
+    short_lines = short_out.splitlines()
+    long_lines = long_out.splitlines()
+    short_head = short_lines.index("      g#c.x1 |")
+    long_head = long_lines.index("           g#|")
+    assert long_lines[long_head:long_head + 3] == ["           g#|", "          c. |", "orchard_wa~e |"]
+    assert long_lines[long_head + 3:long_head + 5] == short_lines[short_head + 1:short_head + 3]
+    assert long.e["_colnames"] == [name.replace("x1", "orchard_water_use") for name in short.e["_colnames"]]
+    np.testing.assert_array_equal(long.e["_b"], short.e["_b"])
+    np.testing.assert_array_equal(long.e["V"], short.e["V"])
+
+    _, wide_out = run(setup + "set linesize 105\n" + long_cmd, tmp_path)
+    assert "g#c.orchard_water_use |" in wide_out.splitlines()
+
+
 def test_unsupported_configurations_fail_loudly(tmp_path):
     write_panel(tmp_path)
     for cmd in ("reghdfe y x1, absorb(firm ind_year)",            # no clustering: layout not pinned

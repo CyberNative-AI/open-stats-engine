@@ -1,0 +1,34 @@
+{
+ "id": "dv-UYWSDC-main_analyses_and_supplemental_tables",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/UYWSDC",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/UYWSDC",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "main_analyses_and_supplemental_tables.dta",
+   "file_id": 7161798,
+   "original": true,
+   "sha256": "5f2fd6a6e67c80ed5daf639473a33e76b745674f65b1df09a424520af6ebcda1"
+  },
+  {
+   "path": "main_analyses_and_supplemental_tables.do",
+   "file_id": 7161801,
+   "original": false,
+   "sha256": "16715f31fc120ffe87839b8fa40678eaa0b0ee2201a1db98a0b7f16b5281d501"
+  }
+ ],
+ "dofile": "main_analyses_and_supplemental_tables.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 7161797,
+  "sha256": "71a24d3ef132f81c060df71e949391138c645667ffc51bb09e1b36c1504e9d03"
+ },
+ "dirs": []
+}

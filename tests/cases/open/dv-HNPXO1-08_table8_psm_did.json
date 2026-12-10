@@ -35,6 +35,7 @@
  },
  "dirs": [
   "output/figures",
-  "output/logs/02_analysis"
+  "output/logs/02_analysis",
+  "output/tables"
  ]
 }

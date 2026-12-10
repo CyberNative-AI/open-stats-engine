@@ -1,0 +1,47 @@
+{
+ "id": "dv-3KKGGB-Zeitz_Leblang_Migrants_Financial_Globalization",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/3KKGGB",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/3KKGGB",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "working_5yr.dta",
+   "file_id": 6054479,
+   "original": true,
+   "sha256": "7d65f73fca3fdcd01912a1a5afa503525e97ed25d43a214ab59972b1d8848614"
+  },
+  {
+   "path": "working_panel.dta",
+   "file_id": 6054481,
+   "original": true,
+   "sha256": "e1f3b275d153c0b36dcaa810a309f47a3a2afa2db585f5f18e0523e30ce4d67b"
+  },
+  {
+   "path": "remittances.dta",
+   "file_id": 6054478,
+   "original": true,
+   "sha256": "ca6cf880e9f8387eea2739f469f08b41ac37fe4d61d31c9a4b715036395d87f5"
+  },
+  {
+   "path": "Zeitz&Leblang_-_Migrants_Financial_Globalization.do",
+   "file_id": 6054482,
+   "original": false,
+   "sha256": "be2d85bdf32426492923b0868f3dbcd37a03b835d646c2d7ac386fe96224c486"
+  }
+ ],
+ "dofile": "Zeitz&Leblang_-_Migrants_Financial_Globalization.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 6054477,
+  "sha256": "494cc04b82b5d5e9c8de7074fcef27078f01c738a0b3dbe0ca9154bf9204596f"
+ },
+ "dirs": [],
+ "selection_from": 14
+}

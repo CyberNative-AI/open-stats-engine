@@ -1,0 +1,54 @@
+{
+ "id": "dv-AZEOHU-DataGenerationAndResults",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/AZEOHU",
+  "version": "2.0",
+  "url": "https://doi.org/10.7910/DVN/AZEOHU",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-25"
+ },
+ "files": [
+  {
+   "path": "DataGenerationAndResults.do",
+   "file_id": 2753807,
+   "original": false,
+   "sha256": "f0295c9f1900e04f8b7477717fd5bd91a3ee52ae653fb451e7fe92f1b435be72"
+  },
+  {
+   "path": "AgePartisanshipWeightCreationExp1.do",
+   "file_id": 2753812,
+   "original": false,
+   "sha256": "d91b8a3a9fb3f8b244bdd8f7156a65517e57f61998428a7d1f8a6b384ce6a128"
+  },
+  {
+   "path": "AgePartisanshipWeightCreationExp2.do",
+   "file_id": 2753815,
+   "original": false,
+   "sha256": "1271177ebbe6c5b6bd3f96a653f4558d8cba13b122985280130d0aaadd210bab"
+  },
+  {
+   "path": "experiment1.csv",
+   "file_id": 3799290,
+   "original": true,
+   "sha256": "35248aec69e927bf425fb380b27ee20d862b7dd2364dbcd7ab135e33ef788bd3"
+  },
+  {
+   "path": "experiment2.csv",
+   "file_id": 3799291,
+   "original": false,
+   "sha256": "8fb2334208476f8506b70779912b6ebbac46c6e6a5801a9217f891084c2bba49"
+  }
+ ],
+ "dofile": "DataGenerationAndResults.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 2753813,
+  "sha256": "e524800e4a94e473d389f12704a57ed72d2e9b09644ee0c41c1ce6c9bbf139ad"
+ },
+ "path_maps": [{"cd_line": 12, "local": "."}],
+ "path_maps_reason": "2026-12-06: line 12's cd names a placeholder, not an absolute directory, so --author-paths resolve (decisions §23, R1) leaves it an error.",
+ "dirs": []
+}

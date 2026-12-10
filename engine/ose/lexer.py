@@ -7,12 +7,13 @@ import re
 
 
 class Line:
-    __slots__ = ("raw", "text", "lineno")
+    __slots__ = ("raw", "text", "lineno", "semicolon")
 
-    def __init__(self, raw, text, lineno):
+    def __init__(self, raw, text, lineno, *, semicolon=False):
         self.raw = raw          # list of physical lines, as typed
         self.text = text        # cleaned command text
         self.lineno = lineno
+        self.semicolon = semicolon
 
     def __repr__(self):
         return f"Line({self.lineno}: {self.text!r})"
@@ -116,7 +117,7 @@ def logical_lines(text):
                 if ";" not in p:
                     continue
                 star_comment = False
-                lines.append(Line(buf_raw, "", start))
+                lines.append(Line(buf_raw, "", start, semicolon=True))
                 rest = p.split(";", 1)[1]
                 buf_raw, buf_txt, start = [], [], None
                 if not rest.strip():
@@ -139,9 +140,19 @@ def logical_lines(text):
                 lead = 0
                 while lead < len(buf_raw) - 1 and not buf_raw[lead].strip():
                     lead += 1  # the echo of a ";" statement starts at its first non-blank line
-                lines.append(Line(buf_raw[lead:], "" if stmt.startswith("*") else stmt, start + lead))
+                lines.append(Line(buf_raw[lead:], "" if stmt.startswith("*") else stmt, start + lead,
+                                  semicolon=True))
                 last = k == len(parts) - 1
-                buf_raw = [tail] if last and tail.strip() else []
+                if last:
+                    buf_raw = [tail] if tail.strip() else []
+                else:
+                    # A statement between two ";" on one line echoes its own text, from just after the
+                    # previous ";" through its ";", leading blanks kept (open PKWF1G log l.20).
+                    # Only a plain command: a directive or comment between ";" stays unechoed (unwitnessed).
+                    seg = p.split(";")[k] if exact else ""
+                    plain = (seg.strip() and not seg.lstrip().startswith(("#", "*", "/"))
+                             and "/*" not in seg and "//" not in seg)
+                    buf_raw = [seg + ";"] if plain else []
                 buf_txt, start = [part], no
             if buf_txt == [""] or buf_txt == [] or all(not t.strip() for t in buf_txt):
                 if not buf_raw:
@@ -157,5 +168,6 @@ def logical_lines(text):
         lines.append(Line(buf_raw, "" if joined.startswith("*") else joined, start))
         buf_raw, buf_txt, start = [], [], None
     if buf_raw:
-        lines.append(Line(buf_raw, " ".join(t.strip() for t in buf_txt).strip(), start))
+        lines.append(Line(buf_raw, " ".join(t.strip() for t in buf_txt).strip(), start,
+                          semicolon=delim_semicolon))
     return lines

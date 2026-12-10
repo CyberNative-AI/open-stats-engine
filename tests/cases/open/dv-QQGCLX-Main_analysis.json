@@ -1,0 +1,34 @@
+{
+ "id": "dv-QQGCLX-Main_analysis",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/QQGCLX",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/QQGCLX",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "PSRM_replication_material/Data.dta",
+   "file_id": 10278041,
+   "original": true,
+   "sha256": "7f5754b0d2c8b2fc143c8c6950ae5279b85cfe51eceb18c1563f555d76c1da9f"
+  },
+  {
+   "path": "PSRM_replication_material/Main_analysis.do",
+   "file_id": 10278040,
+   "original": false,
+   "sha256": "4a7e572c26a272ed90d1d560974962a18e5fcfb409b3376c44f16fd3a1b7c1d7"
+  }
+ ],
+ "dofile": "PSRM_replication_material/Main_analysis.do",
+ "cwd": "PSRM_replication_material",
+ "expected_log": {
+  "file_id": 10278042,
+  "sha256": "d853d48fae70b9f40a0ccd8e2e95ba4fdfe281746cbce86e2648b1fefd5a2aaa"
+ },
+ "dirs": []
+}

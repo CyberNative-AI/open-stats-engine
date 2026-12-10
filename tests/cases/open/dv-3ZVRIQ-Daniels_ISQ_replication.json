@@ -1,0 +1,35 @@
+{
+ "id": "dv-3ZVRIQ-Daniels_ISQ_replication",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/3ZVRIQ",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/3ZVRIQ",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "retrieved": "2026-11-25",
+  "licence_note": "The published script assumes the accompanying dataset is already loaded."
+ },
+ "files": [
+  {
+   "path": "Daniels_ISQ_data.dta",
+   "original": true,
+   "file_id": 6152076,
+   "sha256": "045907b1803e3aa81614d326135420b8bd567861373c04212cd0655bb0251a66"
+  },
+  {
+   "path": "Daniels_ISQ_replication.do",
+   "original": false,
+   "file_id": 6152078,
+   "sha256": "432b2a598800d566468bf1d10fcc5eb25572ed9230915412ee889b130034fdeb"
+  }
+ ],
+ "dofile": "Daniels_ISQ_replication.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 6152077,
+  "sha256": "3aa25c79040ea074281f6f9e895ef4f5afaa30fa227cd2251fd8eaa546d090ff"
+ },
+ "dirs": [],
+ "initial_dataset": "Daniels_ISQ_data.dta"
+}

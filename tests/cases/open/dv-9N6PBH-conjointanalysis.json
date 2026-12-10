@@ -30,5 +30,8 @@
   "file_id": 13891995,
   "sha256": "859da4ed6dd49d4b765d2d14484ce523b3b8524dddfd315144f1314b1006cac1"
  },
- "dirs": []
+ "dirs": [
+  "Tables",
+  "Figures"
+ ]
 }

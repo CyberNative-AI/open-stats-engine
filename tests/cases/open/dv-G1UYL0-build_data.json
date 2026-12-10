@@ -1,0 +1,135 @@
+{
+ "id": "dv-G1UYL0-build_data",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/G1UYL0",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/G1UYL0",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "path": "build_data.do",
+   "file_id": 4641904,
+   "original": false,
+   "sha256": "94ce6e1f4d82394d50cd1c4495e00f77fe86b288d9da07b2068c128f9983fcb9"
+  },
+  {
+   "path": "data/tvacounties.txt",
+   "file_id": 4641897,
+   "original": false,
+   "sha256": "96d995d3cea7b3a4e0d26bf35f763b3cc6f349f73c5b6811d882c069f377d357"
+  },
+  {
+   "path": "data/state_level_data.dta",
+   "file_id": 4641926,
+   "original": true,
+   "sha256": "256b5ecbb8e3e0978833f8e8d7382981beca4b73962af0dc2116f98b421ce8c5"
+  },
+  {
+   "path": "data/tva1.dta",
+   "file_id": 4641907,
+   "original": false,
+   "sha256": "144a6366591e8fa3edca57b00f177531a0ce0852de01b2c883869ce5bee565c3"
+  },
+  {
+   "path": "data/tva_update.dta",
+   "file_id": 4641902,
+   "original": false,
+   "sha256": "b898a596e7525b8bfcf2e804efdf070c82361d252e3996ffbbbc2997a801dd4e"
+  },
+  {
+   "path": "data/fishback.dta",
+   "file_id": 4641906,
+   "original": true,
+   "sha256": "a6eaf76fa2adf8486f253022c72f1d59132f995cfa67adac5ef3791ebf8e0c19"
+  },
+  {
+   "path": "data/data.dta",
+   "file_id": 4641916,
+   "original": true,
+   "sha256": "28bcb205d66d3ffdca51c40cd61ad33dbe4fedcf112defd2b36887272d0cc4a9"
+  },
+  {
+   "path": "data/donut.dta",
+   "file_id": 4641909,
+   "original": true,
+   "sha256": "b7beb4d3a54de43444ffefbb5e724e7593743c785af03ffa25d05488ab67ef00"
+  },
+  {
+   "path": "data/enrico_jobs.dta",
+   "file_id": 4641920,
+   "original": true,
+   "sha256": "d1ad70a98eb604635b41ec8823930732a970adc33745bcc499124fbbb1ef390f"
+  },
+  {
+   "path": "data/housingvals.dta",
+   "file_id": 4641924,
+   "original": true,
+   "sha256": "091007c1a9b10f3aa7a72f8d5635474fcf77c2e2feb7d11566ac5543cf00933a"
+  },
+  {
+   "path": "data/county62_1.dta",
+   "file_id": 4641925,
+   "original": true,
+   "sha256": "d534880913aa41f61f9074ec0b51053d43172ea4e51f749087f55e62c235aefa"
+  },
+  {
+   "path": "data/JUL_MEAN_IDW200_365_1968_2002.dta",
+   "file_id": 4641919,
+   "original": true,
+   "sha256": "ce40a9a0d81a7e2772ac54e12eccc813c22a22cb468df294fd3378d4f64d6aa6"
+  },
+  {
+   "path": "data/JAN_MEAN_IDW200_365_1968_2002.dta",
+   "file_id": 4641913,
+   "original": true,
+   "sha256": "8a043a27571c304d81f7e86fc370c43610bb04c681fa44a0eed8870742d6e7be"
+  },
+  {
+   "path": "data/data2.dta",
+   "file_id": 4641923,
+   "original": true,
+   "sha256": "304b0f4ffe780bbdb700a76d7ef1df691533ed57c47a3ea02ac7f6cf8ba95d8e"
+  },
+  {
+   "path": "data/tva.dta",
+   "file_id": 4641901,
+   "original": true,
+   "sha256": "9310c8c3181dbec3234b56143963828366ab84d87c6cb6594cffa3f05ca38a2a"
+  },
+  {
+   "path": "data/tva3.dta",
+   "file_id": 4641910,
+   "original": true,
+   "sha256": "6cdb660c2caa2291b8c0040e1b0eb03fad8fd3a2b1f6900067d7396a86505e13"
+  },
+  {
+   "path": "data/autorities/data.dta",
+   "file_id": 4641900,
+   "original": true,
+   "sha256": "a89690302d49e22e0d6b85bbb2d742be4cabbccbfefd28690c6488a4cf5f2412"
+  }
+ ],
+ "dofile": "build_data.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 4641908,
+  "sha256": "0aafd6be7aca2503f858db30e2c8ca6cf4c712d29984dfffab478067ede3bb5f"
+ },
+ "dirs": [],
+ "path_maps": [
+  {
+   "read_line": 97,
+   "local": "data"
+  },
+  {
+   "read_line": 190,
+   "local": "data/autorities"
+  }
+ ],
+ "path_maps_reason": "2026-12-06: the deposit holds two data.dta files, so --author-paths resolve (decisions §23, R2) refuses lines 97 and 190 as ambiguous; line 190's local folder is spelled differently from the authors' folder."
+}

@@ -1,9 +1,12 @@
 """Macro expansion: `local', $global, ${global}, `=exp', `: extended function'."""
 import re
 
+import numpy as np
+
 from .errors import StataError, Unsupported
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+RESULT = re.compile(r"\s*([rces])\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*$")
 
 
 class MacroExpander:
@@ -71,7 +74,39 @@ class MacroExpander:
             old = L.get(name, "")
             L[name] = self.it.num_to_macro(_num(old) + (1 if inner[-1] == "+" else -1))
             return old
+        m = RESULT.match(inner)
+        if m:
+            return self._result(m.group(1), m.group(2))
         return L.get(inner, "")
+
+    def _result(self, kind, name):
+        """`c(name)', `r(name)', `e(name)', `s(name)': the stored value as macro text.
+
+        A local name cannot hold parentheses, so these never meant a local. A stored result that
+        does not exist expands to nothing; a stored matrix is refused (its macro form is unwitnessed).
+        """
+        it = self.it
+        if kind == "c":
+            from .commands.macrofns import cvalue
+            v = cvalue(it, name)
+        else:
+            if name.startswith("_"):
+                raise Unsupported(f"`{kind}({name})' in a macro")
+            d = it.r_results() if kind == "r" else {"e": it.e, "s": getattr(it, "s", {}) or {}}[kind]
+            if name in d.get("_unpinned", ()):
+                raise Unsupported(f"`{kind}({name})' is not pinned ({d['_unpinned'][name]})")
+            v = d.get(name)
+            if v is None and kind == "e" and name in ("b", "V") and d.get("_b") is not None:
+                v = d["_b"] if name == "b" else d.get("V")  # the coefficient vector is kept as _b
+            if v is None:
+                return ""
+            if isinstance(v, np.ndarray):
+                raise Unsupported(f"`{kind}({name})' of a stored matrix in a macro")
+        if isinstance(v, str):
+            return v
+        if isinstance(v, (bool, list, tuple, dict, set)) or not isinstance(v, (int, float, np.floating, np.integer)):
+            raise Unsupported(f"`{kind}({name})' in a macro")
+        return it.num_to_macro(float(v))
 
 
 def _num(s):

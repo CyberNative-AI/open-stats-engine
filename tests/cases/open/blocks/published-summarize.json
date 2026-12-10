@@ -1,0 +1,17 @@
+[
+  {
+    "case": "dv-HNPXO1-08_table8_psm_did",
+    "command_prefix": "foreach var in ",
+    "blocks": 1
+  },
+  {
+    "case": "dv-R7RYIV-table6and7",
+    "command_prefix": "sum age ",
+    "blocks": 1
+  },
+  {
+    "case": "dv-R7RYIV-table_appendix5and6",
+    "command_prefix": "sum age ",
+    "blocks": 2
+  }
+]

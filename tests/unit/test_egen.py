@@ -323,3 +323,10 @@ def test_integer_storage_type_out_of_range_is_refused():
     with pytest.raises(Unsupported):
         it.dispatch("egen byte z = mean(x)")
     assert not it.ds.has("z")
+
+
+def test_sd_of_identical_values_is_exactly_zero():
+    # Witnessed in HNPXO1 07_govreport: an sd() result is tested for zero, so a constant group must give 0, not 1e-16.
+    it, out = mk([("g", [1, 1, 1, 2, 2]), ("x", [3.3, 3.3, 3.3, 10, 13])])
+    it.dispatch("bysort g: egen double s = sd(x)")
+    assert col(it, "s") == [0.0, 0.0, 0.0, 4.5 ** 0.5, 4.5 ** 0.5]

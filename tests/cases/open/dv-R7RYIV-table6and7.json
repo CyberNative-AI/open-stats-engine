@@ -7,8 +7,10 @@
   "version": "1.1",
   "url": "https://doi.org/10.7910/DVN/R7RYIV",
   "licence": "CC0 1.0 (dataset terms)",
-  "licence_note": "Sex ratio imbalance after WWII (Review of Economics and Statistics replication). Microdata are IPUMS International extracts: never stored in the tree, fetched at test time.",
-  "retrieved": "2026-11-24"
+  "licence_note": "Sex ratio imbalance after WWII (Review of Economics and Statistics replication). The authors' readme says the Belarus 1999 and Ukraine 2001 microdata are IPUMS International extracts. IPUMS International's terms prohibit redistribution to third parties and say each research team member using the data must apply for access and obtain an individual licence; read them before you use the files. The readme does not state where sexratios_ussr.dta comes from. The repository includes none of these data files. When a case runs, the harness downloads missing files from Dataverse and keeps them in a local cache.",
+  "retrieved": "2026-11-24",
+  "fetch": "opt-in",
+  "fetch_reason": "includes IPUMS International extracts; their terms need an individual licence"
  },
  "files": [
   {

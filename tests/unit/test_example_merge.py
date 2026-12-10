@@ -31,7 +31,8 @@ def test_merge_example_rows_and_counts(tmp_path):
     exp = json.loads((tmp_path / "expected.json").read_text())
     assert (exp["matched"], exp["from_master"], exp["from_using"]) == (4, 3, 2)
     guide = (EX / "README.md").read_text()
-    dofile = guide.split("## The do-file\n\n```stata\n", 1)[1].split("```", 1)[0]
+    fenced = guide.split("## The do-file\n\n", 1)[1]           # the fence line, then the do-file
+    dofile = fenced.split("\n", 1)[1].split("```", 1)[0]
     (tmp_path / "merge-two-files.do").write_text(dofile)
     out = io.StringIO()
     it = Interp(cwd=str(tmp_path), out=out)

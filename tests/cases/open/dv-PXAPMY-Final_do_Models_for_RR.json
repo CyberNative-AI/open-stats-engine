@@ -1,0 +1,34 @@
+{
+ "id": "dv-PXAPMY-Final_do_Models_for_RR",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/PXAPMY",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/PXAPMY",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-25"
+ },
+ "files": [
+  {
+   "path": "Final Data.csv",
+   "file_id": 10539698,
+   "original": false,
+   "sha256": "149f12cce159b43fac88da2e09641881fb828916b080e3d8f32e72532f70d216"
+  },
+  {
+   "path": "Final do Models for RR.do",
+   "file_id": 10539697,
+   "original": false,
+   "sha256": "47bb3ca1929c4e5ffd19234f71d4529a69a687e4c3db8916f56923ef2bbeb6f3"
+  }
+ ],
+ "dofile": "Final do Models for RR.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 10539699,
+  "sha256": "b801d0bcf8b001046e0734d3028623f4e312b63e3c9a4edbd5e4834de32328d0"
+ },
+ "dirs": []
+}

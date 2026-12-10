@@ -61,6 +61,8 @@ def parse_clist(ds, text):
             out.append((stat, n, n))
     if not out:
         raise StataError("varlist required", 100)
+    if any(stat in ("first", "last", "firstnm", "lastnm") for stat, _, _ in out):
+        ds.require_row_order("collapse first and last")
     return out
 
 
@@ -91,7 +93,13 @@ def _one(stat, x, ok, total_n):
     if stat in ("sd", "semean"):
         if n < 2:
             return M.SYSMISS
-        sd = float(np.sqrt(np.sum((v - np.mean(v)) ** 2) / (n - 1)))
+        # Plain two-pass formula: the mean is the left-to-right sum in data
+        # order over n, then sum((x - mean)^2) / (n - 1). Not a pairwise sum and
+        # no special case for identical values: the authors' UYWSDC log (l.1935)
+        # prints 2.32e-16 for 12 equal doubles 0.757, which only this order gives,
+        # and 0 for 25 constant groups of integers or float-stored values.
+        mean = float(np.cumsum(v)[-1]) / n
+        sd = float(np.sqrt(np.cumsum((v - mean) ** 2)[-1] / (n - 1)))
         return sd if stat == "sd" else sd / np.sqrt(n)
     s = np.sort(v)
     if stat == "median":
@@ -138,7 +146,7 @@ def cmd_collapse(it, rest):
     for b in byv:
         src = work.find(b)
         new.vars.append(Variable(src.name, src.type, src.data[starts],
-                                 src.format, src.label, src.vlabel))
+                                 src.format, src._label, src.vlabel))
     for stat, tgt, s in items:
         src = work.find(s)
         x = src.data
@@ -158,7 +166,9 @@ def cmd_collapse(it, rest):
             fmt = default_format(typ)
         if typ == "float":
             vals = to_float32(vals)
-        label = f"({stat}) {src.label or src.name}"
+        # The source name, not its label: UYWSDC open log l.1838, a `collapse (sd)` over a labelled
+        # variable, then `sum, d` heads the column with the statistic and the source name.
+        label = f"({stat}) {src.name}"
         new.vars.append(Variable(tgt, typ, vals, fmt, label, src.vlabel if stat in KEEP_TYPE else ""))
     if not new.vars:
         raise StataError("no variables", 102)
@@ -218,7 +228,7 @@ def _reshape_spec(ds, rest):
 
 def _rename_column(source, data, name=None, typ=None):
     return Variable(name or source.name, typ or source.type, data,
-                    source.format, source.label, source.vlabel)
+                    source.format, source._label, source.vlabel)
 
 
 def _reshape_order(ds, keys):
@@ -350,7 +360,11 @@ def _reshape_wide(ds, stubs, ids, j, string):
 
 def _reshape_summary(it, before, after, direction, values, j, pairs):
     def row(label, old, new):
-        it.print(f"{label}{old:>{max(1, 39 - len(label))}}   ->   {new}")
+        # The arrow sits at column 43 and the new name at column 48, unless the text before has already passed
+        # that column: then nothing is padded (5T2U2K log 582/586/588; all 1,125 census rows whose left side is
+        # longer than 39 agree). A row longer than the line wraps with '> ' like other output.
+        left = f"{label}{old:>{max(1, 39 - len(label))}}"
+        it.print_wrapped((left.ljust(42) + "->").ljust(47) + str(new))
 
     def listed(names):
         if len(names) > 3:
@@ -383,6 +397,8 @@ def cmd_reshape(it, rest):
     chars = {name: dict(attrs) for name, attrs in ds.chars.items() if name in retained or name == "_dta"}
     chars.setdefault("_dta", {})[_RESHAPE_SPEC] = json.dumps([stubs, ids, j, string])
     out = Dataset(columns, ds.label, {k: dict(v) for k, v in ds.value_labels.items()}, chars)
+    # Long emits one row per sorted (i, j) pair; wide emits one per sorted i.
+    # Both establish row order without relying on the input order inside ties.
     out.sortedby = ids + [j] if direction == "long" else ids.copy()
     out.varabbrev = ds.varabbrev
     out.filename = ds.filename

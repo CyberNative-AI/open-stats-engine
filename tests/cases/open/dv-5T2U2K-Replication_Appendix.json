@@ -1,0 +1,34 @@
+{
+ "id": "dv-5T2U2K-Replication_Appendix",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/5T2U2K",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/5T2U2K",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "licence_note": "",
+  "retrieved": "2026-11-24"
+ },
+ "files": [
+  {
+   "path": "officers_replication.dta",
+   "file_id": 7240173,
+   "original": true,
+   "sha256": "73972b222d6b9029a27c9acafc8e0000c71575ffca7001cdaa29873d2fd16f14"
+  },
+  {
+   "path": "Replication_Appendix.do",
+   "file_id": 7240178,
+   "original": false,
+   "sha256": "c1db90755b6be8d8edc42630e08985a113929b16fa08639c1714ad2d9e40196e"
+  }
+ ],
+ "dofile": "Replication_Appendix.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 7240177,
+  "sha256": "19814cba15ea167fac82ca9c3c340d5e12e5eb1c4109cc1f7013b9fd087d4524"
+ },
+ "dirs": []
+}

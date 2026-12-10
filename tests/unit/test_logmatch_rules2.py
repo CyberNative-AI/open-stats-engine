@@ -22,6 +22,26 @@ def test_decimals_last_digit():
     assert L.token_cmp("1.23e+07", "1.25e+07") is None
 
 
+def test_numbers_inside_tokens():
+    # Rules .26: rule 2 compares numbers, not only whole tokens. An older release prints count notes without a
+    # thousands separator; the number is equal, so the row is credited. A different number still fails.
+    assert L.token_cmp("(2317", "(2,317") == "exact"
+    assert L.token_cmp("2317)", "2,317)") == "exact"
+    assert L.token_cmp("(2317", "(2,318") is None
+    assert L.line_cmp("(2317 missing values generated)", "(2,317 missing values generated)") == (True, 0)
+    assert L.line_cmp("(12 vars, 2317 obs)", "(9 vars, 2,317 obs)")[0] is False
+    # Decimals inside brackets follow the decimal rule (esttab standard errors).
+    assert L.token_cmp("(0.1234)", "(0.1235)") == "approx"
+    assert L.token_cmp("(0.1234)", "(0.1236)") is None
+    assert L.token_cmp("(.0123)", "(.01230)") is None
+    assert L.token_cmp("[1.23e-05]", "[1.24e-05]") == "approx"
+    # The text around the numbers is exact: names, factor levels and signs are not numbers.
+    assert L.token_cmp("x1", "x2") is None
+    assert L.token_cmp("1.qband", "2.qband") is None
+    assert L.token_cmp("(-0.1)", "(0.1)") is None
+    assert L.token_cmp("(1,2)", "(1,3)") is None
+
+
 def _log(*blocks, end=True):
     """A log of the given blocks. It ends with `. log close` (not counted) unless end=False: under .14 rule 7 an echo
     with no echo after it may be the last statement of a do-file, which is not read."""
@@ -254,3 +274,12 @@ def test_save_after_a_comment_is_not_joined():
     act = _log(("save `t'", ["file /w/x/ose9abc.tmp saved as .dta format"]))
     rows = L.match_logs(exp, act, exit_code=0)
     assert rows[0]["cls"] == "MATCH" and rows[0]["strict"] is True
+
+
+def test_unix_tempfile_name_in_a_postfile_note_is_a_placeholder():
+    # .22: the macOS/Unix spelling of the session tempfile name, as the open 51WMNS postfile notes print it.
+    from logmatch import tempfile_placeholder
+    author = "(file /var/folders/zz/abc123/T//S_01234.000002 not found)"
+    engine = "(file /tmp/run-1/ose_k3j2h1.tmp not found)"
+    assert tempfile_placeholder(author) == tempfile_placeholder(engine) == "(file <TEMPFILE> not found)"
+    assert tempfile_placeholder("(file /data/S_results.dta not found)") == "(file /data/S_results.dta not found)"

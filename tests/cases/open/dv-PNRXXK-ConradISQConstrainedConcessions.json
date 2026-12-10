@@ -1,0 +1,33 @@
+{
+ "id": "dv-PNRXXK-ConradISQConstrainedConcessions",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/PNRXXK",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/PNRXXK",
+  "licence": "CC0 1.0 (Dataverse dataset licence)",
+  "retrieved": "2026-11-25"
+ },
+ "files": [
+  {
+   "path": "ConradISQData.dta",
+   "original": true,
+   "file_id": 3184555,
+   "sha256": "4c4826978a622fdcdb6d7ea79ce5bbc03d6728b48064ee625d87f9a8fc18cda9"
+  },
+  {
+   "path": "ConradISQConstrainedConcessions.do",
+   "original": false,
+   "file_id": 3184553,
+   "sha256": "9859a6cf7db16887834c1ba573235017539380c30da5fa1d2a2fa3229b8fef59"
+  }
+ ],
+ "dofile": "ConradISQConstrainedConcessions.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 3184554,
+  "sha256": "f416a1b9af1873c7f29b2adf649b15c8d795bca4ac5b71ece12b07f10bbcd3f4"
+ },
+ "dirs": []
+}

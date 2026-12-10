@@ -33,7 +33,7 @@ no open-list log shows.
   pctile() at the nine tested values p = 1, 5, 10, 25, 50, 75, 90, 95 and 99, and median(), equal the correctly rounded H&F definition-2 value. The value was
   checked against exact rational arithmetic written from the definition, and against numpy 2.5.5
   `percentile(method="averaged_inverted_cdf")`.
-  - Double storage: 5,646 / 5,646 cells exact (0 ulp). Float storage: 2,010 / 2,010 equal the double
+  - Double storage: 5,646 / 5,646 cells exact (0 ulp). Float storage: every one of the 2,010 cells equals the double
     result rounded to float. 286 missing cells agree. Row order, `bysort` order, storage types and
     the 36 "(N missing values generated)" lines agree.
   - **Where the references differ:** numpy averages as `b − (b−a)·½`, which is 1 ulp from the exact

@@ -1,0 +1,40 @@
+{
+ "id": "dv-9SGB7P-clean-noaa-data",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/9SGB7P",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/9SGB7P",
+  "licence": "CC0 1.0",
+  "licence_note": "",
+  "retrieved": "2026-11-26"
+ },
+ "files": [
+  {
+   "filename_from_dofile": {"line": 32, "sha256": "c717b1476b61ffc806df926f18a2f94682d1b8a0922aa73c600d765a4fa4d3b4"},
+   "file_id": 7066383,
+   "original": false,
+   "sha256": "2421452edeee3ec5d1da83efed2e1bdcc7d4695b45208702c1b7eb205cd69ac7"
+  },
+  {
+   "filename_from_dofile": {"line": 38, "sha256": "1655ede91a69c62ea23a0a61d17c6b02b5a5c25463b54b5e7296d1a073ac4df6"},
+   "file_id": 7066373,
+   "original": false,
+   "sha256": "f357036277ab49be72b2136032531d2b36a3862321f5dedcbb86f482051197b2"
+  },
+  {
+   "path": "clean-noaa-data.do",
+   "file_id": 7066366,
+   "original": false,
+   "sha256": "f0d0d3d45efd7588ff1e4936feae72dac83bb307dcaf84528b21843b9b785868"
+  }
+ ],
+ "dofile": "clean-noaa-data.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 7066380,
+  "sha256": "a018ade4327aed5c2c5b4e792157a4805ceaf583537e8363fd2e1bb890758b7b"
+ },
+ "dirs": []
+}

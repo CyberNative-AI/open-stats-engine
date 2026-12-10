@@ -24,6 +24,13 @@
    "original": false,
    "sha256": "c5fcb74675192576d0d1386eb4c70249492bfe622e0797fcec6d779399944c20",
    "terms": "MIT (LICENSE.txt s.1, author program files)"
+  },
+  {
+   "path": "output/figures/figureA1_distance_distribution.pdf",
+   "file_id": 14443957,
+   "original": false,
+   "sha256": "2979848063ca3a654bd8db7e7c3c102ffa0d7577f1077a5694dde88419c2f826",
+   "terms": "CC BY 4.0 (LICENSE.txt s.2, generated results in output/). Placed so graph export finds an existing file, as the authors' run did: their log has no `(file ... not found)` line."
   }
  ],
  "dofile": "02_analysis/15_figure_a1_distance_distribution.do",

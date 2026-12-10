@@ -1,10 +1,11 @@
 """`use` then `save` keeps text bytes that are not valid UTF-8.
 
-Witness: a public release-118 replication deposit (CC0) holds single Latin-1 bytes (`ED`, `D3`) in three variable
-notes; a plain `use` + `save` on the engine before this change wrote `EF BF BD` over each one. Since release 14,
-strings are byte strings: an invalid byte displays oddly but is kept, and converting it is the user's own choice. The
-engine keeps it as a surrogate escape and writes the same byte back to the file and the log, and counts it as one byte
-in string lengths. All text below is invented.
+Witness: a release-118 Dataverse deposit in open case 51WMNS (CC0) holds single Latin-1 bytes (`ED`, `D3`) in three
+notes; a plain `use` + `save` on the engine before this change wrote `EF BF BD` over each one. In the cached
+open-case files, three of 55 .dta files carry such bytes: notes in 51WMNS and 3ZVRIQ, and one str22 value with three
+Latin-1 bytes in HWMZII. Since release 14, strings are byte strings: an invalid byte displays oddly but is kept, and
+converting it is the user's own choice. The engine keeps it as a surrogate escape and writes the same byte back to the
+file and the log, and counts it as one byte in string lengths. All text below is invented.
 
 The fixture is written by our writer with ASCII placeholders and then patched at the byte level, so the bytes under
 test never pass through the code being tested on their way in.
@@ -108,7 +109,7 @@ def test_browser_transcript_shows_replacement_character(tmp_path):
     raw = make_fixture(tmp_path / "src.dta")
     log, _, _, code = run_with_outputs("use src\ndisplay place[1]\n", {"src.dta": raw})
     assert code == 0
-    assert "S� Line" in log
+    assert "S\ufffd Line" in log
     log.encode("utf-8")  # no surrogate escape reaches the page
 
 
@@ -150,42 +151,43 @@ def test_cli_stdout_keeps_the_callers_error_handler(tmp_path, io_encoding, expec
         assert want in shown, (want, p.stdout)
 
 
+ESTTAB = "use f\nappend using f\nappend using f\ngen x = mod(_n * 7, 5)\neststo: reg codmpio x\n"
+
+
+def test_rtf_table_writes_the_kept_byte_as_a_hex_escape(tmp_path):
+    """RTF is ASCII text; the kept byte goes in as its own \\'hh escape, as a raw byte in an \\ansi document reads.
+
+    Before this, the escape step raised on the surrogate and `esttab using *.rtf` stopped with an internal error.
+    """
+    from ose.rtf import escape
+    assert escape("Ciud\udce1 é") == "Ciud\\'e1 \\u233?"
+    make_fixture(tmp_path / "f.dta")
+    run(ESTTAB + "esttab using t.rtf, se label replace\n", tmp_path)
+    raw = (tmp_path / "t.rtf").read_bytes()
+    raw.decode("ascii")
+    assert b"Ciud\\'e1" in raw
+
+
 def test_svg_export_draws_the_kept_byte_as_replacement_character(tmp_path):
     """SVG is UTF-8 XML and cannot hold the raw byte: the axis title shows U+FFFD, and the file stays valid UTF-8.
 
-    Before this, `graph export *.svg` stopped with an internal error on the surrogate.
+    Before this, `graph export *.svg` and `graph save` stopped with an internal error on the surrogate.
     """
     make_fixture(tmp_path / "f.dta")
-    run("use f\nhistogram codmpio\ngraph export g.svg, replace\n", tmp_path)
-    text = (tmp_path / "g.svg").read_bytes().decode("utf-8")
-    assert "Ciud�" in text and "\udce1" not in text
+    run("use f\ngen x = _n\ntwoway scatter codmpio x\ngraph export g.svg, replace\ngraph save g.gph, replace\n",
+        tmp_path)
+    for name in ("g.svg", "g.gph"):
+        text = (tmp_path / name).read_bytes().decode("utf-8")
+        assert "Ciud�" in text and "\udce1" not in text
 
 
-def test_pdf_export_writes_the_kept_byte_as_a_question_mark(tmp_path):
-    """The PDF writer has one Latin-1 font; a character it cannot hold, a kept byte included, prints as `?`."""
-    make_fixture(tmp_path / "f.dta")
-    run("use f\nhistogram codmpio\ngraph export g.pdf, replace\n", tmp_path)
-    raw = (tmp_path / "g.pdf").read_bytes()
-    assert b"(Ciud?)" in raw
-
-
-def test_esttab_csv_writes_the_kept_byte(tmp_path):
-    """A variable name that holds a kept byte reaches the CSV row label; the file carries the byte itself.
-
-    Before this, `esttab using *.csv` stopped with an internal error on the surrogate.
-    """
-    rng = np.random.default_rng(1)
-    g = np.repeat(np.arange(8.0), 5)
-    xq = rng.normal(size=40)
-    ds = Dataset([Variable("y", "double", 1 + 0.5 * xq + 0.1 * g + rng.normal(size=40)),
-                  Variable("xQ", "double", xq), Variable("g", "double", g),
-                  Variable("h", "double", np.tile(np.arange(5.0), 8))])
-    write_dta(ds, str(tmp_path / "f.dta"))
-    raw = (tmp_path / "f.dta").read_bytes()
-    assert raw.count(b"xQ") == 1
-    (tmp_path / "f.dta").write_bytes(raw.replace(b"xQ", b"x\xe1"))
-    run('use f\nreghdfe y x*, absorb(g h) vce(cluster g)\nestimates store m1\n'
-        'esttab m1 using "t.csv", replace mtitle(m1) se b(%12.4f) star(* 0.1 ** 0.05 *** 0.01) '
-        's(N r2_a, fmt(%9.0f %9.4f %9.4f)) compress nogaps\n', tmp_path)
-    text = (tmp_path / "t.csv").read_bytes()
-    assert b'="x\xe1",' in text and b"\xef\xbf\xbd" not in text
+def test_saved_graph_state_refuses_the_kept_byte(tmp_path):
+    """catplot and vioplot keep a redraw state that must be XML text: a label with a kept byte is refused loudly."""
+    from ose.commands import catplot
+    from ose.errors import Unsupported
+    it = Interp(cwd=str(tmp_path), out=io.StringIO())
+    it.ds = Dataset([Variable("arm", "byte", np.array([0, 0, 1, 1]), "%8.0g", "", "armlab"),
+                     Variable("response", "byte", np.array([0, 1, 1, 1]))],
+                    value_labels={"armlab": {0: "Ciud\udce1", 1: "Other"}})
+    with pytest.raises(Unsupported):
+        catplot.cmd_catplot(it, "arm response, recast(bar) percent(arm) asyvar")

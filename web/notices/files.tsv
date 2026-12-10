@@ -1,0 +1,27 @@
+served_path	notices	basis
+LICENSE.txt	(is a notice)	Apache-2.0 text, repository LICENSE
+NOTICE.txt	(is a notice)	repository NOTICE
+atlas/DMMono-Medium-Latin1.woff2	atlas/LICENSE-DM-Mono.txt	SIL OFL 1.1
+atlas/DMMono-Regular-Latin1.woff2	atlas/LICENSE-DM-Mono.txt	SIL OFL 1.1
+atlas/DMSans-Text-Latin1-400-600.woff2	atlas/LICENSE-DM-Sans.txt	SIL OFL 1.1
+atlas/LICENSE-DM-Mono.txt	(is a notice)	SIL OFL 1.1 text
+atlas/LICENSE-DM-Sans.txt	(is a notice)	SIL OFL 1.1 text
+atlas/LICENSE-Syne.txt	(is a notice)	SIL OFL 1.1 text
+atlas/Syne-Display-Latin1-500-700.woff2	atlas/LICENSE-Syne.txt	SIL OFL 1.1
+atlas/mark-favicon.svg	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+atlas/tokens.css	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+index.html	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+ose.zip	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+pyodide/numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl	third-party-notices/numpy/	wheel licence files plus numpy source release; sources.tsv
+pyodide/pyodide-lock.json	third-party-notices/pyodide/	Pyodide 0.29.4 distribution metadata (MPL-2.0)
+pyodide/pyodide.asm.js	third-party-notices/pyodide/;third-party-notices/toolchain/	Pyodide MPL-2.0; Emscripten 4.0.9 runtime libraries and pinned components
+pyodide/pyodide.asm.wasm	third-party-notices/pyodide/;third-party-notices/toolchain/;third-party-notices/cpython/	Pyodide MPL-2.0; Emscripten 4.0.9 runtime libraries; CPython 3.13.2
+pyodide/pyodide.js	third-party-notices/pyodide/	Pyodide 0.29.4 LICENSE (MPL-2.0); vendored StackFrame
+pyodide/python_stdlib.zip	third-party-notices/cpython/	CPython 3.13.2 standard library and its bundled-code notices
+pyodide/scipy-1.14.1-cp313-cp313-pyemscripten_2025_0_wasm32.whl	third-party-notices/scipy/	wheel licence files plus scipy source release; embedded OpenBLAS in scipy/openblas/; sources.tsv
+worker.js	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+workspace.css	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+workspace.js	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+x-histogram-preview.css	atlas/LICENSE-DM-Mono.txt;atlas/LICENSE-DM-Sans.txt;atlas/LICENSE-Syne.txt;LICENSE.txt;NOTICE.txt	same fonts, linked from atlas/
+x-histogram-preview.html	LICENSE.txt;NOTICE.txt	Open Stats Engine, Apache-2.0
+x-histogram.html	atlas/LICENSE-DM-Mono.txt;atlas/LICENSE-DM-Sans.txt;atlas/LICENSE-Syne.txt;LICENSE.txt;NOTICE.txt	Open Stats Engine page embedding DM Sans, DM Mono and Syne (SIL OFL 1.1) as data: URLs

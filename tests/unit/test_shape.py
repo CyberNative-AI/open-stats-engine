@@ -248,3 +248,73 @@ def test_reshape_matches_published_hnpxo1_blocks(tmp_path, monkeypatch):
                              for row in rows for name, value in zip(header[2:], row[2:], strict=True))
         result_rows = list(zip(*(it.ds.find(n).data for n in ("region", "idcode", "year", "y")), strict=True))
         assert result_rows == source_rows
+
+
+def _two_pass_sd(xs):
+    """Reference written apart from the engine: left-to-right sums in plain Python floats."""
+    total = 0.0
+    for x in xs:
+        total += x
+    mean = total / len(xs)
+    ss = 0.0
+    for x in xs:
+        ss += (x - mean) ** 2
+    return math.sqrt(ss / (len(xs) - 1))
+
+
+def test_collapse_sd_semean_constant_nonconstant_single_missing(tmp_path):
+    """Plain two-pass sd in data order; groups of n < 2 are missing."""
+    ds = Dataset([Variable("g", "double", np.array([1, 1, 1, 2, 2, 3, 4, 4, 5, 5, 5], float)),
+                  Variable("x", "double", np.array([3.3, 3.3, 3.3, 10, 13, 42, 1, M.SYSMISS,
+                                                    M.SYSMISS, M.SYSMISS, M.SYSMISS], float))])
+    write_dta(ds, str(tmp_path / "c.dta"))
+    it, _ = run("use c.dta, clear\ncollapse (sd) sd=x (semean) se=x (count) n=x, by(g)\n", tmp_path)
+    assert col(it, "n") == [3, 2, 1, 1, 0]
+    # Three equal doubles 3.3: 3.3+3.3+3.3 rounds, so the mean is 1 ulp off and the sd is dust, not 0.
+    assert col(it, "sd")[0] == _two_pass_sd([3.3] * 3) and 0 < col(it, "sd")[0] < 1e-15
+    assert col(it, "se")[0] == _two_pass_sd([3.3] * 3) / math.sqrt(3)
+    assert col(it, "sd")[1] == math.sqrt(4.5)
+    assert col(it, "se")[1] == math.sqrt(4.5) / math.sqrt(2)
+    assert [col(it, c)[i] for c in ("sd", "se") for i in (2, 3, 4)] == [None] * 6   # n < 2
+
+
+def test_collapse_sd_constant_groups_follow_the_witnessed_summation_order(tmp_path):
+    """UYWSDC open log l.1932-1935: after collapse (sd) ..., by(countryname), the 12 equal doubles 0.757
+    give 2.32e-16, while equal integers and float-stored values give exactly 0. A pairwise sum, Welford
+    updating or an equal-values shortcut gives 0 for 0.757; the one-pass formula gives ~1e-8 for floats."""
+    lnx = float(np.float32(1.945910096168518))           # ln(7) stored as float
+    g = [1] * 12 + [2] * 39 + [3] * 6 + [4] * 3
+    x = [0.757] * 12 + [lnx] * 39 + [7.0] * 6 + [0.1, 0.2, 0.7]
+    ds = Dataset([Variable("g", "double", np.array(g, float)), Variable("x", "double", np.array(x, float))])
+    write_dta(ds, str(tmp_path / "k.dta"))
+    it, out = run("use k.dta, clear\ncollapse (sd) sd=x, by(g)\nsummarize sd if sd > 0, detail\n", tmp_path)
+    sd = col(it, "sd")
+    assert sd[0] == _two_pass_sd([0.757] * 12) == 2.319180260577507e-16
+    assert sd[1] == 0.0 and sd[2] == 0.0
+    assert sd[3] == _two_pass_sd([0.1, 0.2, 0.7])
+    cell = f"{sd[0]:.2e}"
+    assert f" 1%     {cell}       {cell}" in out.splitlines()     # the witnessed row form, from the fixture
+
+
+def test_reshape_long_names_push_the_arrow_right(tmp_path):
+    """The arrow sits at column 43 unless the wide names already reach it (5T2U2K log lines 579-589; the
+    census text logs agree on all 1,125 such rows), and a row longer than the line wraps with '> '."""
+    long_stub = "a_very_long_stub_name_here_"          # 27 characters, so each wide name is 28
+    gens = "".join(f"gen double {s}{k} = {k}\n" for s in ("v_", "toprung_xy_", "jobsituation_now_", long_stub)
+                   for k in (1, 2, 3, 4))
+    it, out = run(f"clear\nset obs 2\ngen id = _n\n{gens}reshape long v_ toprung_xy_ jobsituation_now_ "
+                  f"{long_stub}, i(id) j(wave)\n", tmp_path)
+    lines = out.splitlines()
+    assert " " * 24 + "v_1 v_2 ... v_4   ->   v_" in lines
+    assert "toprung_xy_1 toprung_xy_2 ... toprung_xy_4->   toprung_xy_" in lines
+    assert "jobsituation_now_1 jobsituation_now_2 ... jobsituation_now_4->jobsituation_now_" in lines
+    names = " ".join(f"{long_stub}{k}" for k in (1, 2)) + f" ... {long_stub}4->{long_stub}"
+    i = lines.index(names[:79])
+    assert lines[i + 1] == "> " + names[79:]
+
+
+def test_collapse_label_uses_the_source_name_not_its_label(tmp_path):
+    # UYWSDC open log l.1838: the source carried a variable label, the collapsed column reads "(sd) <name>".
+    it, _ = run(SETUP + 'label variable x "Signal strength"\ncollapse (sd) x (mean) m=x, by(g)\n', tmp_path)
+    assert it.ds.find("x").label == "(sd) x"
+    assert it.ds.find("m").label == "(mean) x"

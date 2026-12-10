@@ -25,6 +25,8 @@ Measured November 24, 2026 Pacific time on Ubuntu 26.04.1 LTS, AMD Ryzen 7 3700X
 - Chrome at 390 × 844 and 1440 × 900 passed the layout checks and axe scans for ready, success and unsupported. Controls were at least 48 px tall, and wide transcript lines scroll within the log. Keyboard focus, file-picker and drop input, removal, a missing-file error, a stopped run and startup retry all worked. The rendered phone view keeps the result below the editor, with a View run log link next to the inputs. The exported SVG has small axis text at phone width.
 - The Object Atlas kit check passed. The unchanged native unit suite passed **33/33**, and the native open harness matched **6/6** scored commands.
 
+- The run-log download matched the complete and stopped merge transcripts byte for byte in Chrome 157 and Firefox 158. In Chrome at 390 × 844 and 1440 × 900, the link passed keyboard, 48 px target and axe checks.
+
 ## Re-run
 
 Prepare the workspace as described in the [local setup](README.md). The benchmark uses Python with `selenium` and `psutil`, plus local ChromeDriver and GeckoDriver binaries. Give `--firefox` the real Firefox binary on a Snap installation.

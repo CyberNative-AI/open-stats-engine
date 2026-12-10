@@ -34,6 +34,7 @@
   "terms": "CC BY 4.0 (LICENSE.txt s.2, author logs in output/)"
  },
  "dirs": [
-  "output/logs/02_analysis"
+  "output/logs/02_analysis",
+  "output/tables"
  ]
 }

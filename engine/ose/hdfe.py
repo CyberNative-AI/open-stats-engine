@@ -68,7 +68,7 @@ class Absorber:
             A = self._demean(A, k)
         return A
 
-    def partial(self, Y):
+    def partial(self, Y, *, tolerance=TOL):
         """Return (partialled Y, iterations). Y is (N, p)."""
         if len(self.groups) == 1:
             return self._demean(Y, 0), 1
@@ -91,7 +91,7 @@ class Absorber:
             err = np.zeros_like(step)
             ok = live & (remaining > 0)
             err[ok] = np.sqrt(step[ok] / remaining[ok])
-            if np.max(err) <= TOL:
+            if np.max(err) <= tolerance:
                 return y, it
             beta = np.where(ssr_old > 0, ssr / np.where(ssr_old > 0, ssr_old, 1.0), 0.0)
             u = r + beta * u
@@ -112,6 +112,11 @@ def nested_in(g, cl):
 
 
 def absorbed_dof(groups, cluster):
+    """Absorbed degrees of freedom with at most one cluster dimension."""
+    return absorbed_dof_clustered(groups, () if cluster is None else (cluster,))
+
+
+def absorbed_dof_clustered(groups, clusters):
     """Rows (categories, redundant, coefs, mark) for the absorbed-DoF table.
 
     mark is '*' (nested in the cluster variable), '?' (redundancy is a lower
@@ -123,7 +128,7 @@ def absorbed_dof(groups, cluster):
     non-nested FE (a lower bound, marked '?').
     """
     rows = []
-    nested = [cluster is not None and nested_in(g, cluster) for g in groups]
+    nested = [any(nested_in(g, cluster) for cluster in clusters) for g in groups]
     any_nested = any(nested)
     kept = []
     for g, is_n in zip(groups, nested):

@@ -1,0 +1,40 @@
+{
+ "id": "dv-J0ALHI-cultural_scripts",
+ "set": "open",
+ "source": {
+  "archive": "Harvard Dataverse",
+  "doi": "doi:10.7910/DVN/J0ALHI",
+  "version": "1.0",
+  "url": "https://doi.org/10.7910/DVN/J0ALHI",
+  "licence": "CC BY 4.0 (Harvard Dataverse licence field)",
+  "licence_note": "",
+  "retrieved": "2026-12-07"
+ },
+ "files": [
+  {
+   "path": "survey.dta",
+   "file_id": 12089713,
+   "original": true,
+   "sha256": "a5bbc7ee1ccc00d2a46e38b55f1b85790f34752dcde5621ae3b8c985eab59fb6"
+  },
+  {
+   "path": "cat.dta",
+   "file_id": 12089711,
+   "original": true,
+   "sha256": "321133eef87680d58f2d335c13e600775c4b577e8827d59c05bc9da7b59d0f21"
+  },
+  {
+   "path": "cultural_scripts.do",
+   "file_id": 12089715,
+   "original": false,
+   "sha256": "56555d422229096ad84593bfedecf561ebfb89e3bd311d30890d5a054c762267"
+  }
+ ],
+ "dofile": "cultural_scripts.do",
+ "cwd": ".",
+ "expected_log": {
+  "file_id": 12089717,
+  "sha256": "0c657e69d40113698c64e264a1e254883b38fd08b63cc0c87106515615aa04a7"
+ },
+ "dirs": []
+}
