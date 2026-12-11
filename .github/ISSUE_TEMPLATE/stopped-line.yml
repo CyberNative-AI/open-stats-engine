@@ -1,0 +1,41 @@
+name: A line stopped the run
+description: A command from a lesson or your own do-file stopped with "not implemented" or an error.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Anyone can read what you post here.
+
+        - Share the smallest command and output that show the stop, on generated data if you can.
+        - Leave out private data and excerpts from it, credentials, private links, and the part of any URL after `?`. The engine prints a URL back in its messages, so check the output too.
+        - Do not paste manual or help text (see the clean-room rules in the README).
+  - type: input
+    id: line
+    attributes:
+      label: The do-file line that stopped
+      description: The smallest form of the command that still stops. Remove private names, paths and URL query values.
+      placeholder: describe
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: What the engine printed
+      description: The lines from the command to the r(...) code. Remove personal paths, credentials and the part of any URL after `?`.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Engine commit
+      description: Output of `git rev-parse HEAD` in a clone, or `unzip -z` on the downloaded ZIP. If you no longer have the ZIP, write "unknown" with the download link and roughly when you downloaded it.
+    validations:
+      required: true
+  - type: input
+    id: lesson
+    attributes:
+      label: Public lesson or tutorial URL (if you were following one)
+      description: Only a page anyone can open. Leave out private or signed links.
+    validations:
+      required: false

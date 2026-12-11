@@ -103,6 +103,32 @@ Open Stats Engine is an independent project. It is not affiliated with,
 endorsed by or sponsored by StataCorp LLC. Stata is a registered trademark of
 StataCorp LLC; we use the name only to say which language the engine reads.
 
+## Commands that stop today, and what to type instead
+
+Lessons written for Stata often begin with commands the engine does not run
+yet. The run stops at that line, and the lines after it do not run. Anything
+printed before the stop is only part of what the do-file would show. The
+common stops, on the engine this README ships with:
+
+| The run stops with | Type this instead |
+|---|---|
+| `not implemented: command sysuse` (or `webuse`) | Download the lesson's `.dta` (most lessons link it) into the `--cwd` folder, then `use name.dta, clear` |
+| `file https://… not found` | Download the file into the `--cwd` folder, then `use name.dta, clear` |
+| `not implemented: list of … with display format …` (or `display with display format …`) | Before `list`, give each variable you list the automatic format for its storage type: `%8.0g` for `byte` and `int`, `%12.0g` for `long`, `%9.0g` for `float`, `%10.0g` for `double`, and `%18s` for a `str18` text variable. In the lessons' `auto.dta` that is `format price %8.0g`, `format headroom %9.0g` and `format make %18s`; `list make price in 1/5` and `display price[1]` then print. The numbers are the same; the table prints them without thousands commas and right-aligns the text. A variable with value labels (`foreign`, `race`) still stops `list`, and so does a `double` holding decimals. |
+| `not implemented: describe of a dataset with a label or notes` | Put `label data ""` on the line before `describe`. If `describe` still stops with this same message, the dataset carries notes (the lessons' `auto.dta` and `nlsw88.dta` do), and this build cannot show its variable table. If it stops with a different message, that is a separate limit of this build. In either case you can try `summarize` for counts of numeric observations; a text variable it lists shows 0, however many of its cells are filled. `summarize` has limits of its own: for example, it stops when it cannot shorten a long variable name to a 12-character form that differs from every other name. |
+| `not implemented: codebook at this line width` | Add `--linesize 91` to the `ose run` line and name numeric variables: `codebook age`. The flag sets the starting width (90 characters); a `set linesize` line in the do-file replaces it. If `codebook` still stops with this message, put `set linesize 90` on the line just before `codebook`. This works only for the numeric layouts this build has matched, such as whole numbers like ages; another layout stops with a `codebook …` message that names the variable. A variable with nine or fewer distinct values needs a value label on every value (otherwise: `codebook requires labels for each category of …`), and one with ten or more must have no value label. |
+| `not implemented: command browse` | Delete the line: it opens a window in Stata and prints no numbers |
+
+The run's last line names the command, `** ose: unsupported: <command>` (for a missing file, `** ose: error: file … not found`).
+Stopped on a different line? Open an [issue](https://github.com/CyberNative-AI/open-stats-engine/issues/new/choose).
+Issues are public. Share the smallest command and output that show the stop,
+on generated data if you can. Leave out private data and excerpts from it,
+credentials, private links, and the part of any URL after `?` (the engine
+prints the URL back in its messages). Do not paste manual or help text (see the
+clean-room rules below). Include the line, what the engine printed, the engine
+commit (`git rev-parse HEAD` in a clone, or `unzip -z` on the downloaded ZIP)
+and, if you were following one, the public lesson's URL.
+
 ## How we measure it
 
 One number: the share of commands from published replication packages that
