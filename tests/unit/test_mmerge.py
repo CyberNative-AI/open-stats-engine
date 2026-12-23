@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "engine")
 
 from ose import commands  # noqa: E402,F401
 from ose import missing as M  # noqa: E402
-from ose.dataset import Dataset, Variable  # noqa: E402
+from ose.dataset import Dataset, Variable, to_float32  # noqa: E402
 from ose.dta import write_dta  # noqa: E402
 from ose.errors import Unsupported  # noqa: E402
 from ose.interp import Interp  # noqa: E402
@@ -23,7 +23,7 @@ RESULT = " " * 9 + "-" * 12 + "+" + "-" * 57
 
 
 def col(name, kind, values):
-    return Variable(name, kind, np.array(values, dtype=np.float64))
+    return Variable(name, kind, to_float32(values) if kind == "float" else np.array(values, dtype=np.float64))
 
 
 def session(tmp_path, master, **using):

@@ -19,7 +19,7 @@ from hashlib import sha256
 import numpy as np
 
 from . import missing as M
-from .dataset import Dataset, Variable
+from .dataset import MAX_STR, Dataset, Variable, storable, text_bytes
 from .errors import Unsupported
 
 MARGINS_GRID_MAGIC = b"Open Stats Engine margins grid\n"
@@ -121,6 +121,8 @@ def _read_new(buf):
     K = r.u("H") if rel < 119 else r.u("I")
     r.expect("</K><N>")
     N = r.u("I") if rel == 117 else r.u("Q")
+    if N and not K:
+        raise Unsupported("reading a file that holds observations without a variable")
     r.expect("</N><label>")
     enc = "latin-1" if rel == 117 else "utf-8"
     ll = r.u("B") if rel == 117 else r.u("H")
@@ -244,6 +246,8 @@ def _read_old(buf):
     r.u("B"), r.u("B")
     K = r.u("H")
     N = r.u("I")
+    if N and not K:
+        raise Unsupported("reading a file that holds observations without a variable")
     enc = "latin-1"
     label = r.cstr(81, enc)
     timestamp = r.cstr(18, enc)
@@ -316,8 +320,39 @@ def _from_internal(arr, typ):
     return a.astype("<f8")
 
 
+def _require_intact(ds):
+    if ds.N and not ds.vars:
+        raise Unsupported("saving observations without a variable")
+    # The file stores this label with its length, so a zero byte in it survives, unlike in the other labels.
+    label = text_bytes(ds.label or "")
+    if label is None or len(label) > 320:
+        raise Unsupported("saving a dataset label that the file would change")
+    for v in ds.vars:
+        if not storable(v.data, v.type):
+            # Latin-1 text from an older file grows when it is saved as UTF-8, so a full-width accented value lands here.
+            wider = v.isstr and storable(v.data, f"str{MAX_STR}")
+            remedy = f" (`replace {v.name} = {v.name}` first gives it a wide enough type)" if wider else ""
+            raise Unsupported(f"saving {v.name}: a value that {v.type} cannot hold{remedy}")
+    for table in (ds.value_labels or {}).values():
+        if any(k != int(k) or not -2 ** 31 <= k < 2 ** 31 for k in table):
+            raise Unsupported("saving a value label for a number outside the long range")
+        if any("\0" in text for text in table.values()):
+            raise Unsupported("saving value-label text with a zero byte")
+        if any(text_bytes(text) is None for text in table.values()):
+            raise Unsupported("saving value-label text that would read back as different text")
+    notes = [text for held in (ds.chars or {}).values() for text in held.values()]
+    if any("\0" in text for text in notes):
+        raise Unsupported("saving a note or characteristic with a zero byte")
+    if any(text_bytes(text) is None for text in notes):
+        raise Unsupported("saving a note or characteristic that would read back as different text")
+
+
 def encode_dta(ds):
-    """Serialize a dataset for callers that publish a complete DTA atomically."""
+    """Serialize a dataset for callers that publish a complete DTA atomically.
+
+    Whatever the file would not give back unchanged is refused here, before any byte is written.
+    """
+    _require_intact(ds)
     K = len(ds.vars)
     N = ds.N
     out = bytearray()
@@ -327,7 +362,7 @@ def encode_dta(ds):
     w(b"</K><N>")
     w(struct.pack("<Q", N))
     w(b"</N><label>")
-    lab = (ds.label or "").encode("utf-8", "surrogateescape")[:320]
+    lab = text_bytes(ds.label or "")
     w(struct.pack("<H", len(lab)) + lab)
     w(b"</label><timestamp>")
     timestamp = time.strftime("%d %b %Y %H:%M")
@@ -352,7 +387,11 @@ def encode_dta(ds):
     w(b"</variable_types>")
 
     def fixed(s, n):
-        b = (s or "").encode("utf-8", "surrogateescape")[:n - 1]
+        b = text_bytes(s or "")
+        if b is None:
+            raise Unsupported("saving a name, label or format that would read back as different text")
+        if len(b) >= n or b"\0" in b:
+            raise Unsupported("saving a name, label or format that the file would cut short")
         return b + b"\0" * (n - len(b))
 
     mark("varnames")
@@ -393,6 +432,9 @@ def encode_dta(ds):
             cols.append(np.frombuffer(b"".join(fixed2(s, n) for s in v.data), dtype=np.uint8).reshape(N, n) if N else np.zeros((0, n), np.uint8))
         else:
             raw = _from_internal(v.data, v.type)
+            # The last word belongs to the reader: these bytes must give the same numbers back.
+            if not np.array_equal(_to_internal(raw, v.type), np.where(np.isnan(v.data), M.SYSMISS, v.data)):
+                raise Unsupported(f"saving {v.name}: a value that {v.type} cannot hold")
             cols.append(raw.view(np.uint8).reshape(N, SIZE[v.type]) if N else np.zeros((0, SIZE[v.type]), np.uint8))
     if K and N:
         w(np.hstack(cols).tobytes())

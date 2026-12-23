@@ -13,6 +13,7 @@ RANGE = {"byte": (-127, 100), "int": (-32767, 32740), "long": (-2147483647, 2147
 # Largest float magnitude: binary32 bits 0x7effffff. 0x7f000000 (2**127) and above
 # encode missing values in a .dta file.
 FLOAT_MAX = 1.7014117331926443e38
+MAX_STR = 2045  # widest fixed-width text type
 
 
 def is_str(t):
@@ -51,6 +52,41 @@ def fits(a, t):
         return bool(np.all(exact & (np.abs(v) <= FLOAT_MAX)))
     lo, hi = RANGE[t]
     return bool(np.all((v == np.floor(v)) & (v >= lo) & (v <= hi)))
+
+
+def text_bytes(s):
+    """The bytes a file holds for s, or None if reading them gives different text.
+
+    Bytes that are not UTF-8 are kept one by one. Joining two such pieces can spell a real character,
+    which the file gives back as that character: text that no longer equals what was compared here.
+    """
+    try:
+        return s.encode("utf-8")
+    except UnicodeEncodeError:
+        pass
+    try:
+        b = s.encode("utf-8", "surrogateescape")
+    except UnicodeEncodeError:
+        return None
+    return b if b.decode("utf-8", "surrogateescape") == s else None
+
+
+def storable(data, t):
+    """True if a .dta column of type t gives every value back unchanged."""
+    if is_str(t):
+        cells = [text_bytes(s) for s in data]
+        if t == "strL":
+            return None not in cells
+        # A fixed-width cell ends at its first zero byte, so text holding one comes back shorter.
+        width = int(t[3:])
+        return width <= MAX_STR and all(b is not None and len(b) <= width and b"\0" not in b for b in cells)
+    a = np.asarray(data, dtype=np.float64)
+    # A NaN in a float or double column is written as ".", which `save` refuses for a dataset in use;
+    # an integer column would turn it into a number.
+    if t in RANGE and np.isnan(a).any():
+        return False
+    # Only the 27 missing codes have a place in a narrower type; any other number past the limit would become ".".
+    return fits(a, t) and (t == "double" or bool(np.isin(a[a >= M.SYSMISS], list(M.CODE_OF)).all()))
 
 
 class UnwitnessedLabel:

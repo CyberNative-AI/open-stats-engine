@@ -7,7 +7,8 @@ import numpy as np
 
 from .. import missing as M
 from .. import expr as X
-from ..dataset import Dataset, Variable, default_format, fits, is_str, to_float32, FLOAT_MAX, NUMERIC
+from ..dataset import (Dataset, Variable, default_format, fits, is_str, storable, to_float32,
+                       FLOAT_MAX, MAX_STR, NUMERIC, RANGE)
 from ..dta import read_dta, write_dta
 from ..errors import StataError, Unsupported
 from ..interp import command
@@ -156,6 +157,9 @@ def cmd_save(it, rest):
         # No open log shows replace on another file that did not exist (the authors' outputs were already there),
         # so the note is printed for tempfiles only.
         it.print(f"(file {fname} not found)")
+    for v in it.ds.vars:
+        if not v.isstr and np.isnan(np.asarray(v.data, dtype=np.float64)).any():
+            raise Unsupported(f"saving {v.name}: a value that is not a number")
     # Keep the mark with this interpreter across do-files and clear commands.
     # The DTA itself remains the same file other tools would have read.
     if it.ds.order_unsettled and not hasattr(it, "dta_order_marks"):
@@ -256,6 +260,13 @@ def store_values(typ, vals):
     return np.asarray(vals, dtype=np.float64)
 
 
+def require_storable(name, typ, data):
+    """Refuse a value the variable's own type cannot hold: results would use it, and `save` would change it."""
+    if not storable(data, typ):
+        keeps = "; strL keeps it" if is_str(typ) and storable(data, "strL") else ""
+        raise Unsupported(f"{name}: a value that {typ} cannot hold (no open log shows what is stored{keeps})")
+
+
 @command("generate", 1)
 def cmd_generate(it, rest):
     p = parse_standard(rest, using=False)
@@ -274,6 +285,8 @@ def cmd_generate(it, rest):
         name, vl = name.split(":", 1)
     if typ and not (typ in NUMERIC or re.match(r"^str(\d+|L|)$", typ)):
         raise StataError(f"{typ} invalid type", 198)
+    if typ and typ[3:].isdigit() and not 1 <= int(typ[3:]) <= MAX_STR:
+        raise Unsupported(f"storage type {typ} (fixed-width text runs from str1 to str{MAX_STR})")
     if not re.match(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$", name):
         raise StataError(f"{name} invalid name", 198)
     if it.ds.has(name):
@@ -291,8 +304,7 @@ def cmd_generate(it, rest):
     typ = _storage_for_new(it, typ, data if isstr else None, isstr)
     if not isstr:
         data = store_values(typ, data)
-        if typ in ("byte", "int", "long") and not fits(np.where(data >= M.SYSMISS, 0, data), typ):
-            pass
+    require_storable(name, typ, data)
     v = Variable(name, typ, data)
     if vl:
         v.vlabel = vl
@@ -358,9 +370,10 @@ def cmd_replace(it, rest):
         new = np.where(m, vals, old).astype(object)
         changed = int((new != old).sum())
         need = max([len(s.encode("utf-8", "surrogateescape")) for s in new] + [1])
+        if v.type != "strL" and need > MAX_STR:
+            raise Unsupported("replace promoting a string variable to strL (note not in a log)")
+        require_storable(v.name, v.type if v.type == "strL" else f"str{max(need, int(v.type[3:]))}", new)
         if v.type != "strL" and need > int(v.type[3:]):
-            if need > 2045:
-                raise Unsupported("replace promoting a string variable to strL (note not in a log)")
             # EX9SDT log 10871675 l.2379: the widening is announced before the change count, as for numeric types.
             it.print(f"variable {v.name} was {v.type} now str{need}")
             v.type = f"str{need}"
@@ -377,6 +390,7 @@ def cmd_replace(it, rest):
             else:
                 newtyp = _promote(v.type, sub)
         new = store_values(newtyp, cand)
+        require_storable(v.name, newtyp, new[m])
         new = np.where(m, new, old)
         changed = int(np.sum(new != old))
         tomiss = int(np.sum((new >= M.SYSMISS) & (new != old)))
@@ -533,7 +547,10 @@ def cmd_label(it, rest):
             val = pairs[k]
             if re.match(r"^\.[a-z]$", val):
                 raise Unsupported("value labels for extended missing values")
-            tbl[int(float(val))] = pairs[k + 1]
+            number = float(val)
+            if not number.is_integer():
+                raise Unsupported(f"value label for {val}, which is not a whole number")
+            tbl[int(number)] = pairs[k + 1]
         it.ds.value_labels[name] = tbl
         return
     if sub in ("values", "val", "valu", "value"):
@@ -726,6 +743,13 @@ def cmd_encode(it, rest):
         existing[nxt] = s
         by_text[s] = nxt
         nxt += 1
+    # Checked as whole numbers: a label set can name .a to .z, the largest long, or a number so large
+    # that it would read as missing once converted.
+    low, high = RANGE["long"]
+    if any(not low <= by_text[s] <= high for s in wanted):
+        raise Unsupported(f"{new}: a value that long cannot hold (no open log shows what is stored)")
+    if any("\0" in s for s in missing_text):
+        raise Unsupported("encode of text with a zero byte (a value label ends there)")
     data = np.array([float(by_text[s]) if ok and s != "" else M.SYSMISS for s, ok in zip(vals, m)],
                     dtype=np.float64)
     v = Variable(new, "long", data)

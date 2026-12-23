@@ -176,7 +176,7 @@ def test_rules10_c_commented_directive(tmp_path):
 
 
 def test_rules9_continued_save_is_counted(tmp_path):
-    actual = _run(tmp_path, "tempfile t\nset obs 1\n/// keep this\nsave `t', replace\ndisplay 2\n")
+    actual = _run(tmp_path, "tempfile t\nset obs 1\ngenerate x = 1\n/// keep this\nsave `t', replace\ndisplay 2\n")
     rows = L.match_logs(actual, actual, exit_code=0)
     cont = [r for r in rows if r["cmd"].endswith("save `t', replace")]
     assert len(cont) == 1 and cont[0]["cls"] == "AMBIGUOUS" and not cont[0]["ok"]

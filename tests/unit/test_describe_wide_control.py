@@ -23,7 +23,7 @@ LONG = "Invented share of orchard plots under shared irrigation, all rounds"
 
 def _write_dataset(tmp_path, monkeypatch):
     vars_ = [Variable("plot_year", "int", np.array([1., 2., 3.]), "%9.0g", "Year of the round"),
-             Variable("orchard_share", "float", np.array([.1, .2, .3]), "%9.0g", LONG),
+             Variable("orchard_share", "float", np.array([.1, .2, .3], dtype=np.float32).astype(float), "%9.0g", LONG),
              Variable("region_code", "str4", np.array(["ab", "cd", "ef"], dtype=object))]
     ds = Dataset(vars_)
     ds.sortedby = ["plot_year"]
