@@ -93,6 +93,13 @@ about 11 percentage points less often than proposals with progressive taxes.
 **Status: early.** Many commands are not built yet. Each one the engine lacks
 stops the run with "not implemented".
 
+**A finished run can still be wrong.** On some lines this version gives a wrong
+result with no message. For example, it ignores the condition in
+`use id wage year using "panel.dta" if year > 2000` and loads every row. Work
+on a copy of your data, and compare the row count and the results with the
+original analysis. (Corrected December 2026: this README used to say the engine
+never prints a guessed number.)
+
 Data comes in from `.dta` files and from delimited text files through
 `import delimited` and `insheet` ([what the reader does](docs/estimators/import-delimited.md)).
 Without `delimiters()` the reader splits on commas, and a file with a tab or
@@ -146,8 +153,8 @@ with every number equal, 1 is one number in the seventh significant digit,
 different run, and 9 differ from the data import on. It also names the one
 place where the engine now refuses a fit instead of printing it.
 
-Anything the engine does not support stops with "not implemented". It never
-prints a guessed number.
+A command the engine does not have stops the run with "not implemented". A run
+that finishes can still be wrong: see [Limits](#limits-and-affiliation).
 
 ## Run tests and scores
 
