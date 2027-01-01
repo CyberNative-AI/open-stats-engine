@@ -138,14 +138,27 @@ and, if you were following one, the public lesson's URL.
 
 ## How we measure it
 
-One number: the share of commands from published replication packages that
-the engine runs with output matching the authors' own logs. The public figure
-comes from a held-out set whose expected outputs the people building the
-engine do not read. The matching rules are in `docs/matching-rules.md`; each
-change to them carries a date and a reason.
+We count the share of commands from published replication packages that the
+engine runs with output matching the authors' own logs. The matching rules are
+in `docs/matching-rules.md`; each change to them carries a date and a reason.
 
-On this release the open set scores 3,838 of 6,709 commands matched (57.2%),
-3,302 strict, with 65 counted `WRONG` across 48 cases in 27 packages.
+**On published studies kept from the people building the engine, 1.1% to 2.1%
+of commands match, and no study matches from start to finish.** There are three
+such sets, and the people building the engine do not read their expected
+results. Counted in December 2026 on the engine in this version:
+
+| Set | Commands matched | Share | Whole studies matched |
+|---|---|---|---|
+| First | 222 of 15,415 | 1.4% | 0 |
+| Second | 157 of 7,521 | 2.1% | 0 |
+| Third | 49 of 4,589 | 1.1% | 0 |
+
+A run ends at the first command the engine cannot run, and every command after
+it counts as not matched.
+
+On the studies we built with, 3,838 of 6,709 commands match (57.2%), 3,302 of
+them strictly, with 65 counted `WRONG`, across 48 cases in 27 packages. Do not
+expect that share on your own do-file.
 [Known differences](docs/known-differences.md) lists each of the 65 by case
 and line, with what differs: 41 are layout or wording from another release
 with every number equal, 1 is one number in the seventh significant digit,
